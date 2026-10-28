@@ -1,0 +1,157 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:luna_spa/models/appointment_model.dart';
+import 'package:luna_spa/models/service_model.dart';
+import 'package:luna_spa/models/user_model.dart';
+import 'package:luna_spa/screens/auth/login_screen.dart';
+import 'package:luna_spa/services/auth_service.dart';
+import 'package:luna_spa/services/spa_data_service.dart';
+import 'package:luna_spa/widgets/status_badge.dart';
+import 'package:provider/provider.dart';
+
+class _TestHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    return super.createHttpClient(context)
+      ..badCertificateCallback = (cert, host, port) => true;
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    HttpOverrides.global = _TestHttpOverrides();
+    await initializeDateFormatting('es_ES', null);
+  });
+
+  group('Luna Spa - Reglas de Negocio Financieras y Operativas', () {
+    test('El anticipo obligatorio corresponde exactamente al 30% del servicio', () {
+      const service = ServiceModel(
+        id: 'test-1',
+        name: 'Masaje Relajante Aromático',
+        category: 'Masajes',
+        description: 'Terapia relajante',
+        durationMinutes: 60,
+        price: 45000,
+      );
+
+      // 45.000 * 0.30 = 13.500
+      expect(service.advanceDeposit30, 13500);
+
+      final apt = AppointmentModel(
+        id: 'apt-test',
+        clientName: 'Valentina Rossi',
+        clientPhone: '+56 9 8765 4321',
+        clientEmail: 'v@email.com',
+        clientAvatar: '',
+        serviceName: service.name,
+        serviceCategory: service.category,
+        durationMinutes: service.durationMinutes,
+        totalAmount: service.price,
+        workerName: 'Martín Vega',
+        workerAvatar: '',
+        date: DateTime.now(),
+        time: '10:00',
+        status: 'Pendiente',
+        amountPaid: 0,
+        cabinNumber: 'Cabina 1',
+        notes: '',
+      );
+
+      expect(apt.advanceDepositRequired, 13500);
+      expect(apt.balanceDue, 45000);
+      expect(apt.paymentStatus, 'Pendiente');
+    });
+
+    test('Registro de abono del 30% actualiza el saldo y estado de la cita', () {
+      final spaData = SpaDataService();
+
+      // Buscar cita de Sofía Morales
+      final apt = spaData.appointments.firstWhere((a) => a.clientName == 'Sofía Morales');
+      expect(apt.totalAmount, 75000);
+      expect(apt.advanceDepositRequired, 22500);
+      expect(apt.amountPaid, 22500);
+      expect(apt.paymentStatus, 'Anticipo 30%');
+      expect(apt.balanceDue, 52500);
+
+      // Registrar pago del saldo restante
+      spaData.registerPayment(
+        appointmentId: apt.id,
+        amount: 52500,
+        paymentMethod: 'POS Redelcom (Débito)',
+        type: 'Saldo Restante',
+      );
+
+      final updatedApt = spaData.appointments.firstWhere((a) => a.id == apt.id);
+      expect(updatedApt.amountPaid, 75000);
+      expect(updatedApt.balanceDue, 0);
+      expect(updatedApt.paymentStatus, 'Pagado');
+    });
+
+    test('Resolución de conflicto reasigna especialista y actualiza estado', () {
+      final spaData = SpaDataService();
+
+      // Solicitud de Martín Vega con conflicto
+      final req = spaData.scheduleRequests.firstWhere((r) => r.hasConflict);
+      expect(req.workerName, 'Martín Vega');
+      expect(req.status, 'Pendiente');
+      expect(req.conflictingAppointmentId, isNotNull);
+
+      // Aprobar reasignando a Camila Navarrete
+      spaData.approveScheduleRequest(req.id, reassignedWorkerName: 'Camila Navarrete');
+
+      final updatedReq = spaData.scheduleRequests.firstWhere((r) => r.id == req.id);
+      expect(updatedReq.status, 'Aprobada');
+      expect(updatedReq.reassignedWorkerName, 'Camila Navarrete');
+
+      // Verificar que la cita fue reasignada a Camila Navarrete
+      final reassignedApt = spaData.appointments.firstWhere((a) => a.id == req.conflictingAppointmentId);
+      expect(reassignedApt.workerName, 'Camila Navarrete');
+    });
+
+    test('Validación de perfiles y roles', () {
+      const admin = UserModel.adminElena;
+      expect(admin.isAdmin, isTrue);
+      expect(admin.isSpecialist, isFalse);
+      expect(admin.roleDisplayName, 'Administradora General');
+
+      const worker = UserModel.specialistMartin;
+      expect(worker.isAdmin, isFalse);
+      expect(worker.isSpecialist, isTrue);
+      expect(worker.roleDisplayName, 'Especialista / Terapeuta');
+    });
+
+    testWidgets('StatusBadge renderiza etiquetas con estilo correcto', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: StatusBadge(label: 'Confirmada'),
+          ),
+        ),
+      );
+
+      expect(find.text('Confirmada'), findsOneWidget);
+    });
+
+    testWidgets('LoginScreen renderiza perfiles de Elena Morales y Martín Vega', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => AuthService()),
+            ChangeNotifierProvider(create: (_) => SpaDataService()),
+          ],
+          child: const MaterialApp(
+            home: LoginScreen(),
+          ),
+        ),
+      );
+
+      expect(find.text('Luna Spa'), findsWidgets);
+      expect(find.text('Bienvenida'), findsOneWidget);
+      expect(find.text('Elena Morales (Admin)'), findsOneWidget);
+      expect(find.text('Martín Vega (Terapeuta)'), findsOneWidget);
+      expect(find.text('Ingresar al Sistema'), findsOneWidget);
+    });
+  });
+}

@@ -264,15 +264,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         )
                       else
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: filteredAppointments.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final apt = filteredAppointments[index];
-                            return _buildAppointmentRow(context, apt, spaData, currency);
-                          },
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: MediaQuery.of(context).size.width - 56,
+                            ),
+                            child: Column(
+                              children: [
+                                ...filteredAppointments.asMap().entries.map((entry) {
+                                  final index = entry.key;
+                                  final apt = entry.value;
+                                  return Column(
+                                    children: [
+                                      if (index > 0) const Divider(height: 1),
+                                      _buildAppointmentRow(context, apt, spaData, currency),
+                                    ],
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
                         ),
                     ],
                   ),

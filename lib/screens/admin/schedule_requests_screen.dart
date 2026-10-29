@@ -194,7 +194,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> with Si
             children: [
               Row(
                 children: [
-                  CircleAvatar(radius: 20, backgroundImage: NetworkImage(req.workerAvatar)),
+                  CircleAvatar(radius: 20, child: Text(req.workerName.isEmpty ? 'T' : req.workerName[0])),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

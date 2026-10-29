@@ -157,7 +157,7 @@ class WorkersScreen extends StatelessWidget {
                             children: [
                               CircleAvatar(
                                 radius: 26,
-                                backgroundImage: NetworkImage(worker.avatarUrl),
+                                child: Text(worker.name.isEmpty ? 'T' : worker.name[0]),
                               ),
                               const SizedBox(width: 14),
                               Expanded(

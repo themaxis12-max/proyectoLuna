@@ -18,7 +18,7 @@ class WorkerRequestScreen extends StatefulWidget {
 
 class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
   DateTime _selectedDate = DateTime.now();
-  String _selectedTimeSlot = '14:00 - 18:00';
+  String _selectedTimeSlot = '14:00 - 18:00 (Tarde)';
   String _reasonCategory = 'Cita médica especialista';
   final _justificationController = TextEditingController();
 
@@ -164,7 +164,10 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                           decoration: BoxDecoration(color: AppColors.surfaceContainerLow, borderRadius: BorderRadius.circular(8)),
                           child: Row(
                             children: [
-                              CircleAvatar(radius: 14, backgroundImage: NetworkImage(auth.currentUser?.avatarUrl ?? '')),
+                              CircleAvatar(
+                                radius: 14,
+                                child: Text(workerName.isEmpty ? 'T' : workerName[0]),
+                              ),
                               const SizedBox(width: 10),
                               Text(workerName, style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w600)),
                             ],
@@ -215,7 +218,8 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                                   const SizedBox(height: 6),
                                   DropdownButtonFormField<String>(
                                     value: _selectedTimeSlot,
-                                    items: _timeSlots.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
+                                    isExpanded: true,
+                                    items: _timeSlots.map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)))).toList(),
                                     onChanged: (val) => setState(() => _selectedTimeSlot = val ?? _selectedTimeSlot),
                                   ),
                                 ],

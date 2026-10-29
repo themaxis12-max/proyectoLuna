@@ -39,11 +39,12 @@ class _LoginScreenState extends State<LoginScreen> {
     } on AuthException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _errorMessage =
               'No se pudo conectar con Supabase. Intenta de nuevo.',
         );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

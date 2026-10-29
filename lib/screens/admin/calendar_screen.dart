@@ -61,7 +61,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: Row(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       // Date Navigation
                       IconButton(
@@ -97,12 +100,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           color: AppColors.textPrimary,
                         ),
                       ),
-                      const Spacer(),
-
                       // Filter by worker chips
-                      Wrap(
-                        spacing: 6,
-                        children: [
+                      ...[
                           ChoiceChip(
                             label: const Text('Todos'),
                             selected: _selectedWorkerFilter == null,
@@ -130,8 +129,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               },
                             );
                           }),
-                        ],
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -163,7 +161,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      CircleAvatar(radius: 12, backgroundImage: NetworkImage(w.avatarUrl)),
+                                      CircleAvatar(
+                                        radius: 12,
+                                        child: Text(w.name.isEmpty ? 'T' : w.name[0], style: const TextStyle(fontSize: 11)),
+                                      ),
                                       const SizedBox(width: 8),
                                       Text(
                                         w.name,

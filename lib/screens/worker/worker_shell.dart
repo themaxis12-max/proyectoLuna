@@ -14,6 +14,15 @@ class WorkerShell extends StatefulWidget {
 class _WorkerShellState extends State<WorkerShell> {
   int _selectedIndex = 0;
 
+  Widget _selectedScreen() => switch (_selectedIndex) {
+    0 => WorkerHomeScreen(
+      onNavigateTab: (index) => setState(() => _selectedIndex = index),
+    ),
+    1 => const WorkerAgendaScreen(),
+    2 => const WorkerRequestScreen(),
+    _ => const SizedBox.shrink(),
+  };
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -25,18 +34,7 @@ class _WorkerShellState extends State<WorkerShell> {
               setState(() => _selectedIndex = index);
             },
           ),
-          Expanded(
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                WorkerHomeScreen(
-                  onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
-                ),
-                const WorkerAgendaScreen(),
-                const WorkerRequestScreen(),
-              ],
-            ),
-          ),
+          Expanded(child: _selectedScreen()),
         ],
       ),
     );

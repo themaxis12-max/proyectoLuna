@@ -19,6 +19,20 @@ class AdminShell extends StatefulWidget {
 class _AdminShellState extends State<AdminShell> {
   int _selectedIndex = 0;
 
+  Widget _selectedScreen() => switch (_selectedIndex) {
+    0 => DashboardScreen(
+      onNavigateTab: (index) => setState(() => _selectedIndex = index),
+    ),
+    1 => const AppointmentsScreen(),
+    2 => const CalendarScreen(),
+    3 => const ClientsScreen(),
+    4 => const ServicesScreen(),
+    5 => const WorkersScreen(),
+    6 => const ScheduleRequestsScreen(),
+    7 => const ReportsScreen(),
+    _ => const SizedBox.shrink(),
+  };
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -30,23 +44,7 @@ class _AdminShellState extends State<AdminShell> {
               setState(() => _selectedIndex = index);
             },
           ),
-          Expanded(
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                DashboardScreen(
-                  onNavigateTab: (idx) => setState(() => _selectedIndex = idx),
-                ),
-                const AppointmentsScreen(),
-                const CalendarScreen(),
-                const ClientsScreen(),
-                const ServicesScreen(),
-                const WorkersScreen(),
-                const ScheduleRequestsScreen(),
-                const ReportsScreen(),
-              ],
-            ),
-          ),
+          Expanded(child: _selectedScreen()),
         ],
       ),
     );

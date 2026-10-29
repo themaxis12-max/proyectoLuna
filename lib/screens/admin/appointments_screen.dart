@@ -121,8 +121,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                             child: DropdownButtonFormField<String>(
                               value: _selectedWorkerFilter,
                               isDense: true,
+                              isExpanded: true,
                               items: ['Todos', 'Martín Vega', 'Camila Navarrete', 'Daniela Paz', 'Laura Rojas']
-                                  .map((w) => DropdownMenuItem(value: w, child: Text('Terapeuta: $w', style: const TextStyle(fontSize: 12.5))))
+                                  .map((w) => DropdownMenuItem(value: w, child: Text('Terapeuta: $w', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))))
                                   .toList(),
                               onChanged: (val) => setState(() => _selectedWorkerFilter = val ?? 'Todos'),
                               decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
@@ -135,8 +136,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                             child: DropdownButtonFormField<String>(
                               value: _selectedPaymentFilter,
                               isDense: true,
+                              isExpanded: true,
                               items: ['Todos', 'Pagado', 'Anticipo 30%', 'Pendiente']
-                                  .map((p) => DropdownMenuItem(value: p, child: Text('Pago: $p', style: const TextStyle(fontSize: 12.5))))
+                                  .map((p) => DropdownMenuItem(value: p, child: Text('Pago: $p', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))))
                                   .toList(),
                               onChanged: (val) => setState(() => _selectedPaymentFilter = val ?? 'Todos'),
                               decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
@@ -146,10 +148,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       ),
                       const SizedBox(height: 12),
                       // Status Chips row
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 6,
                         children: [
                           Text('Estado de la Cita:', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-                          const SizedBox(width: 10),
                           Wrap(
                             spacing: 8,
                             children: ['Todas', 'Confirmada', 'En curso', 'Pendiente', 'Cancelada'].map((status) {

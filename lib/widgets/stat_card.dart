@@ -92,12 +92,16 @@ class StatCard extends StatelessWidget {
                   color: isTrendPositive ? AppColors.tertiary : AppColors.error,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  trendText!,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isTrendPositive ? AppColors.tertiary : AppColors.error,
+                Expanded(
+                  child: Text(
+                    trendText!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isTrendPositive ? AppColors.tertiary : AppColors.error,
+                    ),
                   ),
                 ),
               ],

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_colors.dart';
-import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -13,34 +13,15 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  UserRole _selectedRole = UserRole.administradora;
-  final _emailController = TextEditingController(text: 'elena@lunaspa.com');
-  final _passwordController = TextEditingController(text: 'lunaspa2026');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _obscurePassword = true;
-  bool _rememberMe = true;
+  bool _submitting = false;
   String? _errorMessage;
 
-  void _autofillAdmin() {
-    setState(() {
-      _selectedRole = UserRole.administradora;
-      _emailController.text = 'elena@lunaspa.com';
-      _passwordController.text = 'lunaspa2026';
-      _errorMessage = null;
-    });
-  }
-
-  void _autofillSpecialist() {
-    setState(() {
-      _selectedRole = UserRole.especialista;
-      _emailController.text = 'martin@lunaspa.com';
-      _passwordController.text = 'lunaspa2026';
-      _errorMessage = null;
-    });
-  }
-
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
       setState(() {
@@ -49,17 +30,22 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    final auth = context.read<AuthService>();
-    final success = auth.login(
-      email: email,
-      password: password,
-      role: _selectedRole,
-    );
-
-    if (!success) {
-      setState(() {
-        _errorMessage = 'Credenciales no válidas.';
-      });
+    setState(() {
+      _submitting = true;
+      _errorMessage = null;
+    });
+    try {
+      await context.read<AuthService>().login(email: email, password: password);
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _errorMessage =
+              'No se pudo conectar con Supabase. Intenta de nuevo.',
+        );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -81,7 +67,10 @@ class _LoginScreenState extends State<LoginScreen> {
           if (!isWide) {
             return Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 36,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: Column(
@@ -117,7 +106,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: BoxDecoration(
                               color: AppColors.primary,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFD8E7BA), width: 1.5),
+                              border: Border.all(
+                                color: const Color(0xFFD8E7BA),
+                                width: 1.5,
+                              ),
                             ),
                             child: const Center(
                               child: Icon(
@@ -143,11 +135,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withOpacity(0.3),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFD8E7BA).withOpacity(0.4)),
+                              border: Border.all(
+                                color: const Color(0xFFD8E7BA).withOpacity(0.4),
+                              ),
                             ),
                             child: Text(
                               'SISTEMA INTERNO DE GESTIÓN',
@@ -182,7 +179,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.verified_user_outlined, size: 16, color: Color(0xFFD8E7BA)),
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            size: 16,
+                            color: Color(0xFFD8E7BA),
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             'Seguridad encriptada • Luna Spa Center © 2026',
@@ -203,7 +204,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 flex: 6,
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 48,
+                      vertical: 36,
+                    ),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: _buildLoginFormContent(),
@@ -260,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Selecciona tu perfil de acceso e ingresa tus credenciales.',
+          'Ingresa con tu cuenta de Luna Spa. El acceso depende de tu perfil.',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 13.5,
             color: AppColors.textSecondary,
@@ -268,107 +272,15 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 20),
 
-        // Demo Quick Access Buttons
-        Text(
-          'ACCESO RÁPIDO DE DEMO:',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textMuted,
-            letterSpacing: 0.8,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                  side: BorderSide(
-                    color: _selectedRole == UserRole.administradora
-                        ? AppColors.primary
-                        : AppColors.border,
-                  ),
-                  backgroundColor: _selectedRole == UserRole.administradora
-                      ? AppColors.primaryContainer.withOpacity(0.25)
-                      : Colors.white,
-                ),
-                onPressed: _autofillAdmin,
-                child: Text('Elena Morales (Admin)', style: const TextStyle(fontSize: 11.5)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                  side: BorderSide(
-                    color: _selectedRole == UserRole.especialista
-                        ? AppColors.primary
-                        : AppColors.border,
-                  ),
-                  backgroundColor: _selectedRole == UserRole.especialista
-                      ? AppColors.primaryContainer.withOpacity(0.25)
-                      : Colors.white,
-                ),
-                onPressed: _autofillSpecialist,
-                child: Text('Martín Vega (Terapeuta)', style: const TextStyle(fontSize: 11.5)),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-
-        // Role Cards
-        Row(
-          children: [
-            Expanded(
-              child: _buildRoleCard(
-                role: UserRole.administradora,
-                title: 'Administradora',
-                desc: 'Elena Morales',
-                icon: Icons.shield_outlined,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildRoleCard(
-                role: UserRole.especialista,
-                title: 'Terapeuta',
-                desc: 'Martín Vega',
-                icon: Icons.spa_outlined,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-
         if (_errorMessage != null) ...[
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.errorContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.error_outline, color: AppColors.error, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _errorMessage!,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
+          Text(
+            _errorMessage!,
+            style: GoogleFonts.plusJakartaSans(
+              color: AppColors.error,
+              fontSize: 12.5,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
         ],
 
         // Email Field
@@ -385,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(
-            hintText: 'ej. elena@lunaspa.com',
+            hintText: 'correo@lunaspa.com',
             prefixIcon: Icon(Icons.email_outlined, size: 18),
           ),
         ),
@@ -409,7 +321,9 @@ class _LoginScreenState extends State<LoginScreen> {
             prefixIcon: const Icon(Icons.lock_outline, size: 18),
             suffixIcon: IconButton(
               icon: Icon(
-                _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                _obscurePassword
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
                 size: 18,
               ),
               onPressed: () {
@@ -422,58 +336,6 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 14),
 
-        // Remember me & Forgot Password
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    value: _rememberMe,
-                    activeColor: AppColors.primary,
-                    onChanged: (val) {
-                      setState(() {
-                        _rememberMe = val ?? true;
-                      });
-                    },
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Recordar sesión',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-            TextButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Para restablecer contraseña, contacta a Dirección de Luna Spa.'),
-                  ),
-                );
-              },
-              child: Text(
-                '¿Olvidaste tu contraseña?',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-
         // Submit Button
         SizedBox(
           width: double.infinity,
@@ -485,9 +347,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: _handleLogin,
+            onPressed: _submitting ? null : _handleLogin,
             child: Text(
-              'Ingresar al Sistema',
+              _submitting ? 'Ingresando...' : 'Ingresar al Sistema',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 14.5,
                 fontWeight: FontWeight.w600,
@@ -497,81 +359,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildRoleCard({
-    required UserRole role,
-    required String title,
-    required String desc,
-    required IconData icon,
-  }) {
-    final isSelected = _selectedRole == role;
-
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedRole = role;
-          if (role == UserRole.administradora) {
-            _emailController.text = 'elena@lunaspa.com';
-          } else {
-            _emailController.text = 'martin@lunaspa.com';
-          }
-        });
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : AppColors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.surfaceContainer,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(
-                icon,
-                size: 16,
-                color: isSelected ? Colors.white : AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    desc,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10.5,
-                      color: AppColors.textSecondary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

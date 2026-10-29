@@ -34,7 +34,7 @@ class UserModel {
     }
   }
 
-  // Usuarios predeterminados para la demo y autenticación
+  // Personajes de los datos de demostración; no se usan para autenticar.
   static const UserModel adminElena = UserModel(
     id: 'user-admin-1',
     name: 'Elena Morales',

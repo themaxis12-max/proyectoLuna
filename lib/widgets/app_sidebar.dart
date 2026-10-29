@@ -47,7 +47,10 @@ class AppSidebar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFD8E7BA), width: 1.5),
+                    border: Border.all(
+                      color: const Color(0xFFD8E7BA),
+                      width: 1.5,
+                    ),
                   ),
                   child: const Center(
                     child: Icon(
@@ -153,7 +156,9 @@ class AppSidebar extends StatelessWidget {
                         activeIcon: Icons.pending_actions,
                         label: 'Solicitudes Horarios',
                         index: 6,
-                        badgeCount: pendingRequestsCount > 0 ? pendingRequestsCount : null,
+                        badgeCount: pendingRequestsCount > 0
+                            ? pendingRequestsCount
+                            : null,
                       ),
                       _buildNavItem(
                         icon: Icons.analytics_outlined,
@@ -210,7 +215,10 @@ class AppSidebar extends StatelessWidget {
                         child: user?.avatarUrl == null
                             ? Text(
                                 user?.name.substring(0, 1) ?? 'U',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               )
                             : null,
                       ),
@@ -245,51 +253,21 @@ class AppSidebar extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () {
-                            if (auth.isAdmin) {
-                              auth.loginAsSpecialist();
-                            } else {
-                              auth.loginAsAdmin();
-                            }
-                            onDestinationSelected(0);
-                          },
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: AppColors.sidebarActive,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.switch_account_outlined, size: 14, color: Color(0xFFD8E7BA)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isAdmin ? 'Ver como Terapeuta' : 'Ver como Admin',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
                       IconButton(
                         tooltip: 'Cerrar sesión',
-                        icon: const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFFFDAD6)),
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          size: 18,
+                          color: Color(0xFFFFDAD6),
+                        ),
                         onPressed: () {
                           _showLogoutDialog(context, auth);
                         },
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
                       ),
                     ],
                   ),
@@ -345,14 +323,19 @@ class AppSidebar extends StatelessWidget {
                     label,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       color: isSelected ? Colors.white : AppColors.sidebarText,
                     ),
                   ),
                 ),
                 if (badgeCount != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFBA1A1A),
                       borderRadius: BorderRadius.circular(10),
@@ -378,9 +361,12 @@ class AppSidebar extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('¿Cerrar sesión?', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
+        title: Text(
+          '¿Cerrar sesión?',
+          style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
+        ),
         content: Text(
-          'Volverás a la pantalla de bienvenida y selección de rol.',
+          'Volverás a la pantalla de inicio de sesión.',
           style: GoogleFonts.plusJakartaSans(fontSize: 13),
         ),
         actions: [

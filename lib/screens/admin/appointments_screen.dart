@@ -31,27 +31,43 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   @override
   Widget build(BuildContext context) {
     final spaData = context.watch<SpaDataService>();
-    final currency = NumberFormat.currency(locale: 'es_CL', symbol: '\$', decimalDigits: 0);
+    final currency = NumberFormat.currency(
+      locale: 'es_CL',
+      symbol: '\$',
+      decimalDigits: 0,
+    );
 
     // Apply filters
     final searchQuery = _searchController.text.trim().toLowerCase();
     final appointments = spaData.appointments.where((apt) {
       if (searchQuery.isNotEmpty) {
-        final matchesClient = apt.clientName.toLowerCase().contains(searchQuery);
-        final matchesService = apt.serviceName.toLowerCase().contains(searchQuery);
+        final matchesClient = apt.clientName.toLowerCase().contains(
+          searchQuery,
+        );
+        final matchesService = apt.serviceName.toLowerCase().contains(
+          searchQuery,
+        );
         if (!matchesClient && !matchesService) return false;
       }
 
       if (_selectedStatusFilter != 'Todas') {
-        if (apt.status.toLowerCase() != _selectedStatusFilter.toLowerCase()) return false;
+        if (apt.status.toLowerCase() != _selectedStatusFilter.toLowerCase()) {
+          return false;
+        }
       }
 
       if (_selectedPaymentFilter != 'Todos') {
-        if (apt.paymentStatus.toLowerCase() != _selectedPaymentFilter.toLowerCase()) return false;
+        if (apt.paymentStatus.toLowerCase() !=
+            _selectedPaymentFilter.toLowerCase()) {
+          return false;
+        }
       }
 
       if (_selectedWorkerFilter != 'Todos') {
-        if (apt.workerName.toLowerCase() != _selectedWorkerFilter.toLowerCase()) return false;
+        if (apt.workerName.toLowerCase() !=
+            _selectedWorkerFilter.toLowerCase()) {
+          return false;
+        }
       }
 
       return true;
@@ -61,16 +77,21 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       children: [
         AppHeader(
           title: 'Gestión de Citas',
-          subtitle: 'Control general de reservaciones, validación de anticipos 30% y estados de cabina',
+          subtitle:
+              'Control general de reservaciones, validación de anticipos 30% y estados de cabina',
           actions: [
             ElevatedButton.icon(
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Nueva Cita'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
               ),
-              onPressed: () => AppointmentModals.showNewAppointmentDialog(context, spaData),
+              onPressed: () =>
+                  AppointmentModals.showNewAppointmentDialog(context, spaData),
             ),
           ],
         ),
@@ -99,7 +120,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               controller: _searchController,
                               onChanged: (_) => setState(() {}),
                               decoration: InputDecoration(
-                                hintText: 'Buscar por nombre de clienta o servicio...',
+                                hintText:
+                                    'Buscar por nombre de clienta o servicio...',
                                 prefixIcon: const Icon(Icons.search, size: 20),
                                 suffixIcon: _searchController.text.isNotEmpty
                                     ? IconButton(
@@ -110,7 +132,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                                         },
                                       )
                                     : null,
-                                contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                  horizontal: 12,
+                                ),
                               ),
                             ),
                           ),
@@ -122,11 +147,36 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               value: _selectedWorkerFilter,
                               isDense: true,
                               isExpanded: true,
-                              items: ['Todos', 'Martín Vega', 'Camila Navarrete', 'Daniela Paz', 'Laura Rojas']
-                                  .map((w) => DropdownMenuItem(value: w, child: Text('Terapeuta: $w', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))))
-                                  .toList(),
-                              onChanged: (val) => setState(() => _selectedWorkerFilter = val ?? 'Todos'),
-                              decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                              items:
+                                  [
+                                        'Todos',
+                                        'Martín Vega',
+                                        'Camila Navarrete',
+                                        'Daniela Paz',
+                                        'Laura Rojas',
+                                      ]
+                                      .map(
+                                        (w) => DropdownMenuItem(
+                                          value: w,
+                                          child: Text(
+                                            'Terapeuta: $w',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged: (val) => setState(
+                                () => _selectedWorkerFilter = val ?? 'Todos',
+                              ),
+                              decoration: const InputDecoration(
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -137,11 +187,35 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               value: _selectedPaymentFilter,
                               isDense: true,
                               isExpanded: true,
-                              items: ['Todos', 'Pagado', 'Anticipo 30%', 'Pendiente']
-                                  .map((p) => DropdownMenuItem(value: p, child: Text('Pago: $p', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))))
-                                  .toList(),
-                              onChanged: (val) => setState(() => _selectedPaymentFilter = val ?? 'Todos'),
-                              decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                              items:
+                                  [
+                                        'Todos',
+                                        'Pagado',
+                                        'Anticipo 30%',
+                                        'Pendiente',
+                                      ]
+                                      .map(
+                                        (p) => DropdownMenuItem(
+                                          value: p,
+                                          child: Text(
+                                            'Pago: $p',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged: (val) => setState(
+                                () => _selectedPaymentFilter = val ?? 'Todos',
+                              ),
+                              decoration: const InputDecoration(
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -153,25 +227,49 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                         spacing: 10,
                         runSpacing: 6,
                         children: [
-                          Text('Estado de la Cita:', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+                          Text(
+                            'Estado de la Cita:',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                           Wrap(
                             spacing: 8,
-                            children: ['Todas', 'Confirmada', 'En curso', 'Pendiente', 'Cancelada'].map((status) {
-                              final isSelected = _selectedStatusFilter.toLowerCase() == status.toLowerCase();
-                              return ChoiceChip(
-                                label: Text(status),
-                                selected: isSelected,
-                                selectedColor: AppColors.primary,
-                                labelStyle: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11.5,
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                  color: isSelected ? Colors.white : AppColors.textPrimary,
-                                ),
-                                onSelected: (sel) {
-                                  if (sel) setState(() => _selectedStatusFilter = status);
-                                },
-                              );
-                            }).toList(),
+                            children:
+                                [
+                                  'Todas',
+                                  'Confirmada',
+                                  'En curso',
+                                  'Pendiente',
+                                  'Cancelada',
+                                ].map((status) {
+                                  final isSelected =
+                                      _selectedStatusFilter.toLowerCase() ==
+                                      status.toLowerCase();
+                                  return ChoiceChip(
+                                    label: Text(status),
+                                    selected: isSelected,
+                                    selectedColor: AppColors.primary,
+                                    labelStyle: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11.5,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : AppColors.textPrimary,
+                                    ),
+                                    onSelected: (sel) {
+                                      if (sel) {
+                                        setState(
+                                          () => _selectedStatusFilter = status,
+                                        );
+                                      }
+                                    },
+                                  );
+                                }).toList(),
                           ),
                         ],
                       ),
@@ -191,9 +289,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     children: [
                       // Table Header Count Bar
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '${appointments.length} Citas Registradas',
@@ -203,8 +304,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                                 color: AppColors.textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 4),
                             Text(
                               'Regla Operativa: Reservas confirmadas con depósito mínimo del 30%',
+                              softWrap: true,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11.5,
                                 color: AppColors.textMuted,
@@ -222,11 +325,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           child: Center(
                             child: Column(
                               children: [
-                                const Icon(Icons.search_off_rounded, size: 44, color: AppColors.textMuted),
+                                const Icon(
+                                  Icons.search_off_rounded,
+                                  size: 44,
+                                  color: AppColors.textMuted,
+                                ),
                                 const SizedBox(height: 12),
                                 Text(
                                   'No se encontraron citas con los filtros aplicados.',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.textSecondary),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -240,7 +350,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (context, index) {
                             final apt = appointments[index];
-                            return _buildAppointmentsTableRow(context, apt, spaData, currency);
+                            return _buildAppointmentsTableRow(
+                              context,
+                              apt,
+                              spaData,
+                              currency,
+                            );
                           },
                         ),
                     ],
@@ -254,7 +369,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
-  Widget _buildAppointmentsTableRow(BuildContext context, AppointmentModel apt, SpaDataService spaData, NumberFormat currency) {
+  Widget _buildAppointmentsTableRow(
+    BuildContext context,
+    AppointmentModel apt,
+    SpaDataService spaData,
+    NumberFormat currency,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
@@ -267,19 +387,35 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               children: [
                 Text(
                   DateFormat('dd/MM/yyyy').format(apt.date),
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.textSecondary),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 Row(
                   children: [
-                    const Icon(Icons.access_time, size: 14, color: AppColors.primary),
+                    const Icon(
+                      Icons.access_time,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       apt.time,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
-                Text(apt.cabinNumber, style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted)),
+                Text(
+                  apt.cabinNumber,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -298,8 +434,21 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(apt.clientName, style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                      Text('${apt.clientPhone} • ${apt.clientEmail}', style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.textSecondary), overflow: TextOverflow.ellipsis),
+                      Text(
+                        apt.clientName,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${apt.clientPhone} • ${apt.clientEmail}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
@@ -313,8 +462,20 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(apt.serviceName, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w500)),
-                Text('${apt.durationMinutes} min • Total: ${currency.format(apt.totalAmount)}', style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.textMuted)),
+                Text(
+                  apt.serviceName,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                Text(
+                  '${apt.durationMinutes} min • Total: ${currency.format(apt.totalAmount)}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -324,9 +485,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             flex: 2,
             child: Row(
               children: [
-                CircleAvatar(radius: 12, backgroundImage: NetworkImage(apt.workerAvatar)),
+                CircleAvatar(
+                  radius: 12,
+                  backgroundImage: NetworkImage(apt.workerAvatar),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(apt.workerName, style: GoogleFonts.plusJakartaSans(fontSize: 12.5), overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(
+                    apt.workerName,
+                    style: GoogleFonts.plusJakartaSans(fontSize: 12.5),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),
@@ -346,11 +516,15 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 StatusBadge(label: apt.paymentStatus),
                 const SizedBox(height: 2),
                 Text(
-                  apt.balanceDue <= 0 ? 'Saldado' : 'Saldo: ${currency.format(apt.balanceDue)}',
+                  apt.balanceDue <= 0
+                      ? 'Saldado'
+                      : 'Saldo: ${currency.format(apt.balanceDue)}',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: apt.balanceDue <= 0 ? AppColors.tertiary : AppColors.primary,
+                    color: apt.balanceDue <= 0
+                        ? AppColors.tertiary
+                        : AppColors.primary,
                   ),
                 ),
               ],
@@ -365,23 +539,49 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             children: [
               IconButton(
                 tooltip: 'Ver Expediente',
-                icon: const Icon(Icons.visibility_outlined, size: 18, color: AppColors.textSecondary),
-                onPressed: () => AppointmentModals.showAppointmentDetail(context, spaData, apt),
+                icon: const Icon(
+                  Icons.visibility_outlined,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: () => AppointmentModals.showAppointmentDetail(
+                  context,
+                  spaData,
+                  apt,
+                ),
               ),
               IconButton(
                 tooltip: 'Registrar Pago / Abono',
-                icon: const Icon(Icons.monetization_on_outlined, size: 18, color: AppColors.tertiary),
-                onPressed: () => AppointmentModals.showPaymentDialog(context, spaData, apt),
+                icon: const Icon(
+                  Icons.monetization_on_outlined,
+                  size: 18,
+                  color: AppColors.tertiary,
+                ),
+                onPressed: () =>
+                    AppointmentModals.showPaymentDialog(context, spaData, apt),
               ),
               IconButton(
                 tooltip: 'Reagendar',
-                icon: const Icon(Icons.edit_calendar_outlined, size: 18, color: AppColors.primary),
-                onPressed: () => AppointmentModals.showRescheduleDialog(context, spaData, apt),
+                icon: const Icon(
+                  Icons.edit_calendar_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                onPressed: () => AppointmentModals.showRescheduleDialog(
+                  context,
+                  spaData,
+                  apt,
+                ),
               ),
               IconButton(
                 tooltip: 'Cancelar Cita',
-                icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
-                onPressed: () => AppointmentModals.showCancelDialog(context, spaData, apt),
+                icon: const Icon(
+                  Icons.cancel_outlined,
+                  size: 18,
+                  color: AppColors.error,
+                ),
+                onPressed: () =>
+                    AppointmentModals.showCancelDialog(context, spaData, apt),
               ),
             ],
           ),

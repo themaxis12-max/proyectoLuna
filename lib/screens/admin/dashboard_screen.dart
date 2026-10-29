@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -27,11 +29,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final spaData = context.watch<SpaDataService>();
     final auth = context.watch<AuthService>();
-    final currency = NumberFormat.currency(locale: 'es_CL', symbol: '\$', decimalDigits: 0);
+    final currency = NumberFormat.currency(
+      locale: 'es_CL',
+      symbol: '\$',
+      decimalDigits: 0,
+    );
 
     final now = DateTime.now();
     final todayAppointments = spaData.appointments.where((a) {
-      return a.date.year == now.year && a.date.month == now.month && a.date.day == now.day;
+      return a.date.year == now.year &&
+          a.date.month == now.month &&
+          a.date.day == now.day;
     }).toList();
 
     // Filter appointments according to active filter
@@ -41,10 +49,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }).toList();
 
     // Upcoming 48h appointments
-    final upcomingAppointments = spaData.appointments.where((a) {
-      final isFuture = a.date.isAfter(DateTime(now.year, now.month, now.day));
-      return isFuture && a.status != 'Cancelada';
-    }).take(3).toList();
+    final upcomingAppointments = spaData.appointments
+        .where((a) {
+          final isFuture = a.date.isAfter(
+            DateTime(now.year, now.month, now.day),
+          );
+          return isFuture && a.status != 'Cancelada';
+        })
+        .take(3)
+        .toList();
 
     // Check for pending conflict requests
     final pendingConflicts = spaData.scheduleRequests
@@ -55,16 +68,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         AppHeader(
           title: 'Resumen Operativo',
-          subtitle: 'Bienvenida, ${auth.currentUser?.name ?? "Elena Morales"} • Supervisión en tiempo real',
+          subtitle:
+              'Bienvenida, ${auth.currentUser?.name ?? "Elena Morales"} • Supervisión en tiempo real',
           actions: [
             ElevatedButton.icon(
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Nueva Cita'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
               ),
-              onPressed: () => AppointmentModals.showNewAppointmentDialog(context, spaData),
+              onPressed: () =>
+                  AppointmentModals.showNewAppointmentDialog(context, spaData),
             ),
           ],
         ),
@@ -81,10 +99,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: StatCard(
                         title: 'Ingresos del Día',
                         value: currency.format(spaData.totalIncomeToday),
-                        subtitle: 'Total programado: ${currency.format(spaData.totalExpectedToday)} • ${currency.format(spaData.totalPendingBalanceToday)} pendiente en cabina',
+                        subtitle:
+                            'Total programado: ${currency.format(spaData.totalExpectedToday)} • ${currency.format(spaData.totalPendingBalanceToday)} pendiente en cabina',
                         icon: Icons.payments_outlined,
                         iconColor: AppColors.primary,
-                        iconBgColor: AppColors.primaryContainer.withOpacity(0.3),
+                        iconBgColor: AppColors.primaryContainer.withOpacity(
+                          0.3,
+                        ),
                         trendText: '+12% vs ayer',
                         isTrendPositive: true,
                       ),
@@ -94,10 +115,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: StatCard(
                         title: 'Citas de Hoy',
                         value: '${todayAppointments.length} programadas',
-                        subtitle: '${todayAppointments.where((a) => a.status == "En curso").length} en curso • ${todayAppointments.where((a) => a.status == "Confirmada").length} confirmadas',
+                        subtitle:
+                            '${todayAppointments.where((a) => a.status == "En curso").length} en curso • ${todayAppointments.where((a) => a.status == "Confirmada").length} confirmadas',
                         icon: Icons.event_available_outlined,
                         iconColor: AppColors.tertiary,
-                        iconBgColor: AppColors.tertiaryContainer.withOpacity(0.4),
+                        iconBgColor: AppColors.tertiaryContainer.withOpacity(
+                          0.4,
+                        ),
                         trendText: '100% cabinas activas',
                         isTrendPositive: true,
                       ),
@@ -107,7 +131,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: StatCard(
                         title: 'Ocupación de Cabinas',
                         value: '85%',
-                        subtitle: 'Cabina 1, 2 y Suite en uso secuencial optimizado',
+                        subtitle:
+                            'Cabina 1, 2 y Suite en uso secuencial optimizado',
                         icon: Icons.meeting_room_outlined,
                         iconColor: const Color(0xFF79545E),
                         iconBgColor: const Color(0xFFFDCED9).withOpacity(0.4),
@@ -136,7 +161,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             color: Color(0xFF855A00),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+                          child: const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -164,7 +193,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(width: 12),
                         ElevatedButton.icon(
-                          icon: const Icon(Icons.rule_folder_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.rule_folder_outlined,
+                            size: 16,
+                          ),
                           label: const Text('Resolver en Solicitudes'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF855A00),
@@ -194,8 +226,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       // Table Header & Tabs
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,29 +249,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 10),
                             // Filter Pills
-                            Row(
-                              children: ['Todas', 'En curso', 'Confirmadas', 'Pendientes'].map((filter) {
-                                final isSelected = _selectedStatusFilter.toLowerCase() == filter.toLowerCase();
-                                return Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: ChoiceChip(
-                                    label: Text(filter),
-                                    selected: isSelected,
-                                    selectedColor: AppColors.primary,
-                                    labelStyle: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                                      color: isSelected ? Colors.white : AppColors.textPrimary,
-                                    ),
-                                    onSelected: (selected) {
-                                      if (selected) {
-                                        setState(() => _selectedStatusFilter = filter);
-                                      }
-                                    },
-                                  ),
-                                );
-                              }).toList(),
+                            Wrap(
+                              spacing: 6,
+                              children:
+                                  [
+                                    'Todas',
+                                    'En curso',
+                                    'Confirmadas',
+                                    'Pendientes',
+                                  ].map((filter) {
+                                    final isSelected =
+                                        _selectedStatusFilter.toLowerCase() ==
+                                        filter.toLowerCase();
+                                    return ChoiceChip(
+                                      label: Text(filter),
+                                      selected: isSelected,
+                                      selectedColor: AppColors.primary,
+                                      labelStyle: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : AppColors.textPrimary,
+                                      ),
+                                      onSelected: (selected) {
+                                        if (selected) {
+                                          setState(
+                                            () =>
+                                                _selectedStatusFilter = filter,
+                                          );
+                                        }
+                                      },
+                                    );
+                                  }).toList(),
                             ),
                           ],
                         ),
@@ -253,38 +299,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           child: Center(
                             child: Column(
                               children: [
-                                const Icon(Icons.event_busy_outlined, size: 40, color: AppColors.textMuted),
+                                const Icon(
+                                  Icons.event_busy_outlined,
+                                  size: 40,
+                                  color: AppColors.textMuted,
+                                ),
                                 const SizedBox(height: 12),
                                 Text(
                                   'No hay citas que coincidan con el filtro seleccionado.',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 14, color: AppColors.textSecondary),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 14,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         )
                       else
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minWidth: MediaQuery.of(context).size.width - 56,
-                            ),
-                            child: Column(
-                              children: [
-                                ...filteredAppointments.asMap().entries.map((entry) {
-                                  final index = entry.key;
-                                  final apt = entry.value;
-                                  return Column(
+                        LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: SizedBox(
+                                  width: math.max(constraints.maxWidth, 1100),
+                                  child: Column(
                                     children: [
-                                      if (index > 0) const Divider(height: 1),
-                                      _buildAppointmentRow(context, apt, spaData, currency),
+                                      ...filteredAppointments
+                                          .asMap()
+                                          .entries
+                                          .map((entry) {
+                                            final index = entry.key;
+                                            final apt = entry.value;
+                                            return Column(
+                                              children: [
+                                                if (index > 0)
+                                                  const Divider(height: 1),
+                                                _buildAppointmentRow(
+                                                  context,
+                                                  apt,
+                                                  spaData,
+                                                  currency,
+                                                ),
+                                              ],
+                                            );
+                                          }),
                                     ],
-                                  );
-                                }),
-                              ],
-                            ),
-                          ),
+                                  ),
+                                ),
+                              ),
                         ),
                     ],
                   ),
@@ -348,11 +411,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             const SizedBox(height: 10),
                             Row(
                               children: [
-                                CircleAvatar(radius: 10, backgroundImage: NetworkImage(apt.workerAvatar)),
+                                CircleAvatar(
+                                  radius: 10,
+                                  backgroundImage: NetworkImage(
+                                    apt.workerAvatar,
+                                  ),
+                                ),
                                 const SizedBox(width: 6),
-                                Text(apt.workerName, style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.textSecondary)),
+                                Text(
+                                  apt.workerName,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                                 const Spacer(),
-                                Text(currency.format(apt.totalAmount), style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                Text(
+                                  currency.format(apt.totalAmount),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ],
                             ),
                           ],
@@ -369,7 +449,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildAppointmentRow(BuildContext context, AppointmentModel apt, SpaDataService spaData, NumberFormat currency) {
+  Widget _buildAppointmentRow(
+    BuildContext context,
+    AppointmentModel apt,
+    SpaDataService spaData,
+    NumberFormat currency,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
@@ -382,7 +467,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.access_time, size: 14, color: AppColors.primary),
+                    const Icon(
+                      Icons.access_time,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       apt.time,
@@ -493,9 +582,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Status Badge
           SizedBox(
             width: 110,
-            child: Center(
-              child: StatusBadge(label: apt.status),
-            ),
+            child: Center(child: StatusBadge(label: apt.status)),
           ),
 
           // Payment Status & Balances
@@ -507,11 +594,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 StatusBadge(label: apt.paymentStatus),
                 const SizedBox(height: 2),
                 Text(
-                  apt.balanceDue <= 0 ? 'Saldado' : 'Saldo: ${currency.format(apt.balanceDue)}',
+                  apt.balanceDue <= 0
+                      ? 'Saldado'
+                      : 'Saldo: ${currency.format(apt.balanceDue)}',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: apt.balanceDue <= 0 ? AppColors.tertiary : AppColors.primary,
+                    color: apt.balanceDue <= 0
+                        ? AppColors.tertiary
+                        : AppColors.primary,
                   ),
                 ),
               ],
@@ -526,23 +617,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               IconButton(
                 tooltip: 'Ver Expediente',
-                icon: const Icon(Icons.visibility_outlined, size: 18, color: AppColors.textSecondary),
-                onPressed: () => AppointmentModals.showAppointmentDetail(context, spaData, apt),
+                icon: const Icon(
+                  Icons.visibility_outlined,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: () => AppointmentModals.showAppointmentDetail(
+                  context,
+                  spaData,
+                  apt,
+                ),
               ),
               IconButton(
                 tooltip: 'Cobrar / Registrar Pago',
-                icon: const Icon(Icons.monetization_on_outlined, size: 18, color: AppColors.tertiary),
-                onPressed: () => AppointmentModals.showPaymentDialog(context, spaData, apt),
+                icon: const Icon(
+                  Icons.monetization_on_outlined,
+                  size: 18,
+                  color: AppColors.tertiary,
+                ),
+                onPressed: () =>
+                    AppointmentModals.showPaymentDialog(context, spaData, apt),
               ),
               IconButton(
                 tooltip: 'Reagendar',
-                icon: const Icon(Icons.edit_calendar_outlined, size: 18, color: AppColors.primary),
-                onPressed: () => AppointmentModals.showRescheduleDialog(context, spaData, apt),
+                icon: const Icon(
+                  Icons.edit_calendar_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                onPressed: () => AppointmentModals.showRescheduleDialog(
+                  context,
+                  spaData,
+                  apt,
+                ),
               ),
               IconButton(
                 tooltip: 'Cancelar Cita',
-                icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
-                onPressed: () => AppointmentModals.showCancelDialog(context, spaData, apt),
+                icon: const Icon(
+                  Icons.cancel_outlined,
+                  size: 18,
+                  color: AppColors.error,
+                ),
+                onPressed: () =>
+                    AppointmentModals.showCancelDialog(context, spaData, apt),
               ),
             ],
           ),

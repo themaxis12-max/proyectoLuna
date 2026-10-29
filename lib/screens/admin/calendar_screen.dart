@@ -21,8 +21,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
   String? _selectedWorkerFilter; // null = all
 
   final List<String> _timeSlots = [
-    '09:00', '10:00', '11:00', '12:00', '13:00',
-    '14:00', '15:00', '16:00', '17:00', '18:00'
+    '09:00',
+    '10:00',
+    '11:00',
+    '12:00',
+    '13:00',
+    '14:00',
+    '15:00',
+    '16:00',
+    '17:00',
+    '18:00',
   ];
 
   @override
@@ -37,13 +45,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
       children: [
         AppHeader(
           title: 'Calendario de Citas',
-          subtitle: 'Planificación de terapeutas, asignación de cabinas y control horario',
+          subtitle:
+              'Planificación de terapeutas, asignación de cabinas y control horario',
           actions: [
             ElevatedButton.icon(
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Nueva Cita'),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-              onPressed: () => AppointmentModals.showNewAppointmentDialog(context, spaData),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
+              onPressed: () =>
+                  AppointmentModals.showNewAppointmentDialog(context, spaData),
             ),
           ],
         ),
@@ -55,7 +67,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 // Calendar Controls Bar
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
@@ -71,7 +86,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         icon: const Icon(Icons.chevron_left),
                         onPressed: () {
                           setState(() {
-                            _currentDate = _currentDate.subtract(const Duration(days: 1));
+                            _currentDate = _currentDate.subtract(
+                              const Duration(days: 1),
+                            );
                           });
                         },
                       ),
@@ -87,13 +104,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         icon: const Icon(Icons.chevron_right),
                         onPressed: () {
                           setState(() {
-                            _currentDate = _currentDate.add(const Duration(days: 1));
+                            _currentDate = _currentDate.add(
+                              const Duration(days: 1),
+                            );
                           });
                         },
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        DateFormat("EEEE, d 'de' MMMM, yyyy", 'es_ES').format(_currentDate),
+                        DateFormat(
+                          "EEEE, d 'de' MMMM, yyyy",
+                          'es_ES',
+                        ).format(_currentDate),
                         style: GoogleFonts.playfairDisplay(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -102,33 +124,39 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                       // Filter by worker chips
                       ...[
-                          ChoiceChip(
-                            label: const Text('Todos'),
-                            selected: _selectedWorkerFilter == null,
+                        ChoiceChip(
+                          label: const Text('Todos'),
+                          selected: _selectedWorkerFilter == null,
+                          selectedColor: AppColors.primary,
+                          labelStyle: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            color: _selectedWorkerFilter == null
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                          onSelected: (s) {
+                            if (s) setState(() => _selectedWorkerFilter = null);
+                          },
+                        ),
+                        ...spaData.workers.map((w) {
+                          final isSel = _selectedWorkerFilter == w.name;
+                          return ChoiceChip(
+                            label: Text(w.name),
+                            selected: isSel,
                             selectedColor: AppColors.primary,
                             labelStyle: GoogleFonts.plusJakartaSans(
                               fontSize: 11.5,
-                              color: _selectedWorkerFilter == null ? Colors.white : AppColors.textPrimary,
+                              color: isSel
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
                             ),
                             onSelected: (s) {
-                              if (s) setState(() => _selectedWorkerFilter = null);
+                              setState(
+                                () => _selectedWorkerFilter = s ? w.name : null,
+                              );
                             },
-                          ),
-                          ...spaData.workers.map((w) {
-                            final isSel = _selectedWorkerFilter == w.name;
-                            return ChoiceChip(
-                              label: Text(w.name),
-                              selected: isSel,
-                              selectedColor: AppColors.primary,
-                              labelStyle: GoogleFonts.plusJakartaSans(
-                                fontSize: 11.5,
-                                color: isSel ? Colors.white : AppColors.textPrimary,
-                              ),
-                              onSelected: (s) {
-                                setState(() => _selectedWorkerFilter = s ? w.name : null);
-                              },
-                            );
-                          }),
+                          );
+                        }),
                       ],
                     ],
                   ),
@@ -150,12 +178,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           decoration: const BoxDecoration(
                             color: AppColors.surfaceContainerLow,
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-                            border: Border(bottom: BorderSide(color: AppColors.border)),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(14),
+                            ),
+                            border: Border(
+                              bottom: BorderSide(color: AppColors.border),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              const SizedBox(width: 80, child: Center(child: Text('HORA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textMuted)))),
+                              const SizedBox(
+                                width: 80,
+                                child: Center(
+                                  child: Text(
+                                    'HORA',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ),
                               ...activeWorkers.map((w) {
                                 return Expanded(
                                   child: Row(
@@ -163,12 +207,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                     children: [
                                       CircleAvatar(
                                         radius: 12,
-                                        child: Text(w.name.isEmpty ? 'T' : w.name[0], style: const TextStyle(fontSize: 11)),
+                                        child: Text(
+                                          w.name.isEmpty ? 'T' : w.name[0],
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(
-                                        w.name,
-                                        style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
+                                      Flexible(
+                                        child: Text(
+                                          w.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -182,7 +236,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Expanded(
                           child: ListView.separated(
                             itemCount: _timeSlots.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
                             itemBuilder: (context, slotIndex) {
                               final slotTime = _timeSlots[slotIndex];
                               return SizedBox(
@@ -194,7 +249,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                       width: 80,
                                       alignment: Alignment.center,
                                       decoration: const BoxDecoration(
-                                        border: Border(right: BorderSide(color: AppColors.border)),
+                                        border: Border(
+                                          right: BorderSide(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
                                       ),
                                       child: Text(
                                         slotTime,
@@ -209,35 +268,47 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                     // Columns for each worker
                                     ...activeWorkers.map((worker) {
                                       // Find appointment in this slot
-                                      final apt = spaData.appointments.firstWhere(
-                                        (a) {
-                                          final isSameDate = a.date.year == _currentDate.year &&
-                                              a.date.month == _currentDate.month &&
-                                              a.date.day == _currentDate.day;
-                                          final isSameWorker = a.workerName == worker.name;
-                                          final isSameHour = a.time.startsWith(slotTime.substring(0, 2));
-                                          return isSameDate && isSameWorker && isSameHour && a.status != 'Cancelada';
-                                        },
-                                        orElse: () => AppointmentModel(
-                                          id: '',
-                                          clientName: '',
-                                          clientPhone: '',
-                                          clientEmail: '',
-                                          clientAvatar: '',
-                                          serviceName: '',
-                                          serviceCategory: '',
-                                          durationMinutes: 0,
-                                          totalAmount: 0,
-                                          workerName: '',
-                                          workerAvatar: '',
-                                          date: _currentDate,
-                                          time: '',
-                                          status: '',
-                                          amountPaid: 0,
-                                          cabinNumber: '',
-                                          notes: '',
-                                        ),
-                                      );
+                                      final apt = spaData.appointments
+                                          .firstWhere(
+                                            (a) {
+                                              final isSameDate =
+                                                  a.date.year ==
+                                                      _currentDate.year &&
+                                                  a.date.month ==
+                                                      _currentDate.month &&
+                                                  a.date.day ==
+                                                      _currentDate.day;
+                                              final isSameWorker =
+                                                  a.workerName == worker.name;
+                                              final isSameHour = a.time
+                                                  .startsWith(
+                                                    slotTime.substring(0, 2),
+                                                  );
+                                              return isSameDate &&
+                                                  isSameWorker &&
+                                                  isSameHour &&
+                                                  a.status != 'Cancelada';
+                                            },
+                                            orElse: () => AppointmentModel(
+                                              id: '',
+                                              clientName: '',
+                                              clientPhone: '',
+                                              clientEmail: '',
+                                              clientAvatar: '',
+                                              serviceName: '',
+                                              serviceCategory: '',
+                                              durationMinutes: 0,
+                                              totalAmount: 0,
+                                              workerName: '',
+                                              workerAvatar: '',
+                                              date: _currentDate,
+                                              time: '',
+                                              status: '',
+                                              amountPaid: 0,
+                                              cabinNumber: '',
+                                              notes: '',
+                                            ),
+                                          );
 
                                       final hasApt = apt.id.isNotEmpty;
 
@@ -245,68 +316,125 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                         child: Container(
                                           padding: const EdgeInsets.all(4),
                                           decoration: const BoxDecoration(
-                                            border: Border(right: BorderSide(color: AppColors.borderSubtle)),
+                                            border: Border(
+                                              right: BorderSide(
+                                                color: AppColors.borderSubtle,
+                                              ),
+                                            ),
                                           ),
                                           child: hasApt
                                               ? InkWell(
-                                                  onTap: () => AppointmentModals.showAppointmentDetail(context, spaData, apt),
-                                                  borderRadius: BorderRadius.circular(8),
+                                                  onTap: () =>
+                                                      AppointmentModals.showAppointmentDetail(
+                                                        context,
+                                                        spaData,
+                                                        apt,
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
                                                   child: Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 10,
+                                                          vertical: 6,
+                                                        ),
                                                     decoration: BoxDecoration(
-                                                      color: apt.status == 'En curso'
-                                                          ? AppColors.statusInProgressBg
-                                                          : AppColors.primaryContainer.withOpacity(0.35),
-                                                      borderRadius: BorderRadius.circular(8),
+                                                      color:
+                                                          apt.status ==
+                                                              'En curso'
+                                                          ? AppColors
+                                                                .statusInProgressBg
+                                                          : AppColors
+                                                                .primaryContainer
+                                                                .withOpacity(
+                                                                  0.35,
+                                                                ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            8,
+                                                          ),
                                                       border: Border.all(
-                                                        color: apt.status == 'En curso'
-                                                            ? AppColors.statusInProgressText.withOpacity(0.4)
-                                                            : AppColors.primary.withOpacity(0.3),
+                                                        color:
+                                                            apt.status ==
+                                                                'En curso'
+                                                            ? AppColors
+                                                                  .statusInProgressText
+                                                                  .withOpacity(
+                                                                    0.4,
+                                                                  )
+                                                            : AppColors.primary
+                                                                  .withOpacity(
+                                                                    0.3,
+                                                                  ),
                                                       ),
                                                     ),
                                                     child: Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                                      mainAxisAlignment: MainAxisAlignment.center,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .center,
                                                       children: [
                                                         Row(
-                                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .spaceBetween,
                                                           children: [
                                                             Expanded(
                                                               child: Text(
                                                                 apt.clientName,
                                                                 style: GoogleFonts.plusJakartaSans(
                                                                   fontSize: 12,
-                                                                  fontWeight: FontWeight.w700,
-                                                                  color: AppColors.textPrimary,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  color: AppColors
+                                                                      .textPrimary,
                                                                 ),
-                                                                overflow: TextOverflow.ellipsis,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
                                                               ),
                                                             ),
-                                                            StatusBadge(label: apt.status),
+                                                            StatusBadge(
+                                                              label: apt.status,
+                                                            ),
                                                           ],
                                                         ),
-                                                        const SizedBox(height: 2),
+                                                        const SizedBox(
+                                                          height: 2,
+                                                        ),
                                                         Text(
                                                           '${apt.serviceName} • ${apt.cabinNumber}',
                                                           style: GoogleFonts.plusJakartaSans(
                                                             fontSize: 11,
-                                                            color: AppColors.textSecondary,
+                                                            color: AppColors
+                                                                .textSecondary,
                                                           ),
-                                                          overflow: TextOverflow.ellipsis,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
                                                         ),
                                                       ],
                                                     ),
                                                   ),
                                                 )
                                               : InkWell(
-                                                  onTap: () => AppointmentModals.showNewAppointmentDialog(context, spaData),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  hoverColor: AppColors.surfaceContainerLow,
+                                                  onTap: () =>
+                                                      AppointmentModals.showNewAppointmentDialog(
+                                                        context,
+                                                        spaData,
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                  hoverColor: AppColors
+                                                      .surfaceContainerLow,
                                                   child: Center(
                                                     child: Icon(
                                                       Icons.add_circle_outline,
                                                       size: 16,
-                                                      color: AppColors.textMuted.withOpacity(0.5),
+                                                      color: AppColors.textMuted
+                                                          .withOpacity(0.5),
                                                     ),
                                                   ),
                                                 ),

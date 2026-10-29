@@ -116,4 +116,99 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Error al abrir $tab');
     }
   });
+
+  testWidgets('El resumen con citas reales permite abrir otra pestaña', (
+    tester,
+  ) async {
+    final reportError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exception is NetworkImageLoadException) return;
+      reportError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = reportError);
+    await tester.binding.setSurfaceSize(const Size(1267, 714));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthService>(
+            create: (_) => _PreviewAuthService(
+              const UserModel(
+                id: 'admin',
+                name: 'Administrador de prueba',
+                email: 'admin@test.local',
+                role: UserRole.administradora,
+              ),
+            ),
+          ),
+          ChangeNotifierProvider<SpaDataService>(
+            create: (_) => SpaDataService(),
+          ),
+        ],
+        child: const MaterialApp(home: AdminShell()),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    for (final tab in [
+      'Gestión de Citas',
+      'Calendario',
+      'Clientes',
+      'Servicios & Promos',
+      'Equipo & Horarios',
+      'Solicitudes Horarios',
+      'Reportes & Finanzas',
+      'Inicio Resumen',
+    ]) {
+      if (tab == 'Reportes & Finanzas') {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+        await tester.pump();
+      }
+      if (tab == 'Inicio Resumen') {
+        await tester.drag(find.byType(ListView).first, const Offset(0, 250));
+        await tester.pump();
+      }
+      await tester.tap(find.text(tab).first);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Error al abrir $tab');
+    }
+  });
+
+  testWidgets('El trabajador puede recorrer sus pantallas con citas reales', (
+    tester,
+  ) async {
+    final reportError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exception is NetworkImageLoadException) return;
+      reportError?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = reportError);
+    await tester.binding.setSurfaceSize(const Size(1267, 714));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthService>(
+            create: (_) => _PreviewAuthService(
+              const UserModel(
+                id: 'w-1',
+                name: 'Martín Vega',
+                email: 'worker@test.local',
+                role: UserRole.especialista,
+              ),
+            ),
+          ),
+          ChangeNotifierProvider<SpaDataService>(
+            create: (_) => SpaDataService(),
+          ),
+        ],
+        child: const MaterialApp(home: WorkerShell()),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    for (final tab in ['Mi Agenda', 'Solicitar Horario', 'Inicio Operativo']) {
+      await tester.tap(find.text(tab).first);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Error al abrir $tab');
+    }
+  });
 }

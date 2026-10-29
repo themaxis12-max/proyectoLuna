@@ -10,19 +10,31 @@ import '../../widgets/status_badge.dart';
 class WorkersScreen extends StatelessWidget {
   const WorkersScreen({super.key});
 
-  void _showWorkerDialog(BuildContext context, SpaDataService spaData, {WorkerModel? workerToEdit}) {
+  void _showWorkerDialog(
+    BuildContext context,
+    SpaDataService spaData, {
+    WorkerModel? workerToEdit,
+  }) {
     final nameCtrl = TextEditingController(text: workerToEdit?.name ?? '');
-    final roleCtrl = TextEditingController(text: workerToEdit?.roleName ?? 'Terapeuta Holística');
+    final roleCtrl = TextEditingController(
+      text: workerToEdit?.roleName ?? 'Terapeuta Holística',
+    );
     final emailCtrl = TextEditingController(text: workerToEdit?.email ?? '');
-    final phoneCtrl = TextEditingController(text: workerToEdit?.phone ?? '+56 9 ');
-    final hoursCtrl = TextEditingController(text: workerToEdit?.workingHours ?? '09:00 - 18:00');
+    final phoneCtrl = TextEditingController(
+      text: workerToEdit?.phone ?? '+56 9 ',
+    );
+    final hoursCtrl = TextEditingController(
+      text: workerToEdit?.workingHours ?? '09:00 - 18:00',
+    );
     String status = workerToEdit?.status ?? 'Activo';
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          workerToEdit == null ? 'Nueva Terapeuta / Especialista' : 'Editar Especialista',
+          workerToEdit == null
+              ? 'Nueva Terapeuta / Especialista'
+              : 'Editar Especialista',
           style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
         ),
         content: ConstrainedBox(
@@ -31,26 +43,59 @@ class WorkersScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextFormField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nombre y Apellidos')),
+                TextFormField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre y Apellidos',
+                  ),
+                ),
                 const SizedBox(height: 12),
-                TextFormField(controller: roleCtrl, decoration: const InputDecoration(labelText: 'Cargo / Rol')),
+                TextFormField(
+                  controller: roleCtrl,
+                  decoration: const InputDecoration(labelText: 'Cargo / Rol'),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: TextFormField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Correo Institucional'))),
+                    Expanded(
+                      child: TextFormField(
+                        controller: emailCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Correo Institucional',
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 12),
-                    Expanded(child: TextFormField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Teléfono'))),
+                    Expanded(
+                      child: TextFormField(
+                        controller: phoneCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Teléfono',
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: TextFormField(controller: hoursCtrl, decoration: const InputDecoration(labelText: 'Jornada Horaria'))),
+                    Expanded(
+                      child: TextFormField(
+                        controller: hoursCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Jornada Horaria',
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         value: status,
-                        items: ['Activo', 'Permiso', 'Inactivo'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                        items: ['Activo', 'Permiso', 'Inactivo']
+                            .map(
+                              (s) => DropdownMenuItem(value: s, child: Text(s)),
+                            )
+                            .toList(),
                         onChanged: (val) => status = val ?? status,
                         decoration: const InputDecoration(labelText: 'Estado'),
                       ),
@@ -62,7 +107,10 @@ class WorkersScreen extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () {
@@ -75,7 +123,8 @@ class WorkersScreen extends StatelessWidget {
                   roleName: roleCtrl.text.trim(),
                   email: emailCtrl.text.trim(),
                   phone: phoneCtrl.text.trim(),
-                  avatarUrl: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
+                  avatarUrl:
+                      'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
                   status: status,
                   workingHours: hoursCtrl.text.trim(),
                   specialties: ['Masajes', 'Rituales'],
@@ -96,7 +145,10 @@ class WorkersScreen extends StatelessWidget {
 
               Navigator.of(ctx).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Especialista guardada correctamente.'), backgroundColor: AppColors.tertiary),
+                const SnackBar(
+                  content: Text('Especialista guardada correctamente.'),
+                  backgroundColor: AppColors.tertiary,
+                ),
               );
             },
             child: const Text('Guardar'),
@@ -114,12 +166,15 @@ class WorkersScreen extends StatelessWidget {
       children: [
         AppHeader(
           title: 'Equipo & Horarios',
-          subtitle: 'Directorio de especialistas, competencias y turnos de atención',
+          subtitle:
+              'Directorio de especialistas, competencias y turnos de atención',
           actions: [
             ElevatedButton.icon(
               icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
               label: const Text('Nueva Especialista'),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
               onPressed: () => _showWorkerDialog(context, spaData),
             ),
           ],
@@ -157,7 +212,9 @@ class WorkersScreen extends StatelessWidget {
                             children: [
                               CircleAvatar(
                                 radius: 26,
-                                child: Text(worker.name.isEmpty ? 'T' : worker.name[0]),
+                                child: Text(
+                                  worker.name.isEmpty ? 'T' : worker.name[0],
+                                ),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -190,27 +247,64 @@ class WorkersScreen extends StatelessWidget {
 
                           Row(
                             children: [
-                              const Icon(Icons.access_time, size: 15, color: AppColors.textSecondary),
+                              const Icon(
+                                Icons.access_time,
+                                size: 15,
+                                color: AppColors.textSecondary,
+                              ),
                               const SizedBox(width: 6),
-                              Text('Jornada: ${worker.workingHours}', style: GoogleFonts.plusJakartaSans(fontSize: 12.5)),
-                              const Spacer(),
-                              Text('${worker.assignedAppointmentsCount} citas hoy', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.tertiary)),
+                              Expanded(
+                                child: Text(
+                                  'Jornada: ${worker.workingHours}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${worker.assignedAppointmentsCount} citas hoy',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.tertiary,
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
 
                           Row(
                             children: [
-                              const Icon(Icons.phone_outlined, size: 15, color: AppColors.textSecondary),
+                              const Icon(
+                                Icons.phone_outlined,
+                                size: 15,
+                                color: AppColors.textSecondary,
+                              ),
                               const SizedBox(width: 6),
-                              Text(worker.phone, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.textSecondary)),
+                              Text(
+                                worker.phone,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                               const SizedBox(width: 14),
-                              const Icon(Icons.email_outlined, size: 15, color: AppColors.textSecondary),
+                              const Icon(
+                                Icons.email_outlined,
+                                size: 15,
+                                color: AppColors.textSecondary,
+                              ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   worker.email,
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.textSecondary),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -222,7 +316,10 @@ class WorkersScreen extends StatelessWidget {
                             spacing: 6,
                             children: worker.specialties.map((spec) {
                               return Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: AppColors.surfaceContainerLow,
                                   borderRadius: BorderRadius.circular(6),
@@ -230,7 +327,10 @@ class WorkersScreen extends StatelessWidget {
                                 ),
                                 child: Text(
                                   spec,
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textPrimary),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               );
                             }).toList(),

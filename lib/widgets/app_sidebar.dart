@@ -5,6 +5,7 @@ import '../core/theme/app_colors.dart';
 import '../services/auth_service.dart';
 import '../services/spa_data_service.dart';
 
+/// Barra lateral principal (diseño Stitch – "Luna Spa Desktop").
 class AppSidebar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -14,6 +15,10 @@ class AppSidebar extends StatelessWidget {
     required this.selectedIndex,
     required this.onDestinationSelected,
   });
+
+  static const Color _bg = Color(0xFF2B3845);
+  static const Color _divider = Color(0xFF3A4856);
+  static const Color _text = Color(0xFFD5DCE4);
 
   @override
   Widget build(BuildContext context) {
@@ -26,333 +31,181 @@ class AppSidebar extends StatelessWidget {
         .where((r) => r.status == 'Pendiente')
         .length;
 
+    // El orden visual sigue el diseño; el índice conserva la pantalla original.
+    final items = isAdmin
+        ? <_NavEntry>[
+            const _NavEntry(Icons.home_outlined, 'Inicio', 0),
+            const _NavEntry(Icons.calendar_month_outlined, 'Agenda', 2),
+            const _NavEntry(Icons.receipt_long_outlined, 'Citas', 1),
+            const _NavEntry(Icons.people_outline, 'Clientes', 3),
+            const _NavEntry(Icons.badge_outlined, 'Trabajadores', 5),
+            const _NavEntry(Icons.spa_outlined, 'Servicios', 4),
+            _NavEntry(
+              Icons.schedule_outlined,
+              'Solicitudes de horarios',
+              6,
+              badge: pendingRequestsCount > 0 ? pendingRequestsCount : null,
+            ),
+            const _NavEntry(Icons.bar_chart_rounded, 'Reportes', 7),
+          ]
+        : const <_NavEntry>[
+            _NavEntry(Icons.home_outlined, 'Inicio', 0),
+            _NavEntry(Icons.calendar_month_outlined, 'Mi Agenda', 1),
+            _NavEntry(Icons.edit_calendar_outlined, 'Solicitar Horario', 2),
+          ];
+
+    final name = user?.name ?? 'Usuario';
+    final initials = name
+        .split(' ')
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
+
     return Container(
-      width: 250,
-      decoration: const BoxDecoration(
-        color: AppColors.sidebarBg,
-        border: Border(
-          right: BorderSide(color: AppColors.sidebarBorder, width: 1),
-        ),
-      ),
+      width: 220,
+      color: _bg,
       child: Column(
         children: [
-          // Logo & Brand Header
+          // Marca
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFFD8E7BA),
-                      width: 1.5,
-                    ),
+                    color: AppColors.primaryContainer,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.nightlight_round,
-                      color: Colors.white,
-                      size: 20,
-                    ),
+                  child: const Icon(
+                    Icons.spa_outlined,
+                    color: AppColors.primary,
+                    size: 18,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Luna Spa',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Luna Spa',
+                      style: GoogleFonts.playfairDisplay(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFFC77B84),
+                        height: 1.1,
                       ),
-                      Text(
-                        'Spa Center & Wellness',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.sidebarText,
-                        ),
+                    ),
+                    Text(
+                      isAdmin ? 'ESCRITORIO V2.5' : 'PORTAL ESPECIALISTA',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: 0.4,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+          const Divider(color: _divider, height: 1),
+          const SizedBox(height: 10),
 
-          const Divider(color: AppColors.sidebarBorder, height: 1),
-          const SizedBox(height: 12),
-
-          // Menu Category Label
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                isAdmin ? 'PANEL DE ADMINISTRACIÓN' : 'PORTAL DE ESPECIALISTA',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                  color: AppColors.sidebarText.withOpacity(0.7),
-                ),
-              ),
-            ),
-          ),
-
-          // Navigation Links
+          // Navegación
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: isAdmin
-                  ? [
-                      _buildNavItem(
-                        icon: Icons.dashboard_outlined,
-                        activeIcon: Icons.dashboard,
-                        label: 'Inicio Resumen',
-                        index: 0,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.calendar_today_outlined,
-                        activeIcon: Icons.calendar_today,
-                        label: 'Gestión de Citas',
-                        index: 1,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.calendar_view_week_outlined,
-                        activeIcon: Icons.calendar_view_week,
-                        label: 'Calendario',
-                        index: 2,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.people_outline_rounded,
-                        activeIcon: Icons.people_rounded,
-                        label: 'Clientes',
-                        index: 3,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.spa_outlined,
-                        activeIcon: Icons.spa,
-                        label: 'Servicios & Promos',
-                        index: 4,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.badge_outlined,
-                        activeIcon: Icons.badge,
-                        label: 'Equipo & Horarios',
-                        index: 5,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.pending_actions_outlined,
-                        activeIcon: Icons.pending_actions,
-                        label: 'Solicitudes Horarios',
-                        index: 6,
-                        badgeCount: pendingRequestsCount > 0
-                            ? pendingRequestsCount
-                            : null,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.analytics_outlined,
-                        activeIcon: Icons.analytics,
-                        label: 'Reportes & Finanzas',
-                        index: 7,
-                      ),
-                    ]
-                  : [
-                      _buildNavItem(
-                        icon: Icons.dashboard_outlined,
-                        activeIcon: Icons.dashboard,
-                        label: 'Inicio Operativo',
-                        index: 0,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.calendar_month_outlined,
-                        activeIcon: Icons.calendar_month,
-                        label: 'Mi Agenda',
-                        index: 1,
-                      ),
-                      _buildNavItem(
-                        icon: Icons.edit_calendar_outlined,
-                        activeIcon: Icons.edit_calendar,
-                        label: 'Solicitar Horario',
-                        index: 2,
-                      ),
-                    ],
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              children: [
+                for (final item in items)
+                  _NavItem(
+                    entry: item,
+                    selected: selectedIndex == item.index,
+                    onTap: () => onDestinationSelected(item.index),
+                  ),
+              ],
             ),
           ),
 
-          const Divider(color: AppColors.sidebarBorder, height: 1),
+          const Divider(color: _divider, height: 1),
 
-          // User Card & Switch Role Button
+          // Usuario + cerrar sesión
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.sidebarHover,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.sidebarBorder),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: AppColors.primary,
-                        backgroundImage: user?.avatarUrl != null
-                            ? NetworkImage(user!.avatarUrl!)
-                            : null,
-                        child: user?.avatarUrl == null
-                            ? Text(
-                                user?.name.substring(0, 1) ?? 'U',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                            : null,
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: AppColors.primary,
+                      child: Text(
+                        initials.isEmpty ? 'U' : initials,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user?.name ?? 'Usuario',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
                             ),
-                            Text(
-                              user?.roleDisplayName ?? '',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: const Color(0xFFD8E7BA),
-                                fontWeight: FontWeight.w500,
-                              ),
-                              overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            user?.roleDisplayName ?? '',
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 9,
+                              color: _text,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Cerrar sesión',
-                        icon: const Icon(
-                          Icons.logout_rounded,
-                          size: 18,
-                          color: Color(0xFFFFDAD6),
-                        ),
-                        onPressed: () {
-                          _showLogoutDialog(context, auth);
-                        },
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 28,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _text,
+                      side: const BorderSide(color: _divider),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                    ],
+                    ),
+                    icon: const Icon(Icons.logout_rounded, size: 12),
+                    label: Text(
+                      'Cerrar sesión',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    onPressed: () => _showLogoutDialog(context, auth),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required IconData icon,
-    required IconData activeIcon,
-    required String label,
-    required int index,
-    int? badgeCount,
-  }) {
-    final isSelected = selectedIndex == index;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: () => onDestinationSelected(index),
-          borderRadius: BorderRadius.circular(8),
-          hoverColor: AppColors.sidebarHover,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.sidebarActive : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              border: isSelected
-                  ? const Border(
-                      left: BorderSide(color: Color(0xFFD8E7BA), width: 3.5),
-                    )
-                  : null,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isSelected ? activeIcon : icon,
-                  size: 20,
-                  color: isSelected ? Colors.white : AppColors.sidebarText,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color: isSelected ? Colors.white : AppColors.sidebarText,
-                    ),
-                  ),
-                ),
-                if (badgeCount != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFBA1A1A),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      badgeCount.toString(),
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -383,6 +236,100 @@ class AppSidebar extends StatelessWidget {
             child: const Text('Cerrar Sesión'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NavEntry {
+  final IconData icon;
+  final String label;
+  final int index;
+  final int? badge;
+
+  const _NavEntry(this.icon, this.label, this.index, {this.badge});
+}
+
+class _NavItem extends StatefulWidget {
+  const _NavItem({
+    required this.entry,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _NavEntry entry;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<_NavItem> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final color = selected || _hover ? Colors.white : AppSidebar._text;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.primary
+                  : _hover
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Icon(widget.entry.icon, size: 15, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.entry.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ),
+                if (widget.entry.badge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? Colors.white : AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${widget.entry.badge}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? AppColors.primary : Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

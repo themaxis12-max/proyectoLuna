@@ -18,8 +18,12 @@ class _WorkerShellState extends State<WorkerShell> {
     0 => WorkerHomeScreen(
       onNavigateTab: (index) => setState(() => _selectedIndex = index),
     ),
-    1 => const WorkerAgendaScreen(),
-    2 => const WorkerRequestScreen(),
+    1 => WorkerAgendaScreen(
+      onNavigateTab: (index) => setState(() => _selectedIndex = index),
+    ),
+    2 => WorkerRequestScreen(
+      onNavigateTab: (index) => setState(() => _selectedIndex = index),
+    ),
     _ => const SizedBox.shrink(),
   };
 

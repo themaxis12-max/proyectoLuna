@@ -50,8 +50,12 @@ class AppSidebar extends StatelessWidget {
           ]
         : const <_NavEntry>[
             _NavEntry(Icons.home_outlined, 'Inicio', 0),
-            _NavEntry(Icons.calendar_month_outlined, 'Mi Agenda', 1),
-            _NavEntry(Icons.edit_calendar_outlined, 'Solicitar Horario', 2),
+            _NavEntry(Icons.calendar_month_outlined, 'Agenda', 1),
+            _NavEntry(
+              Icons.edit_calendar_outlined,
+              'Solicitar horario fuera',
+              2,
+            ),
           ];
 
     final name = user?.name ?? 'Usuario';
@@ -68,52 +72,14 @@ class AppSidebar extends StatelessWidget {
       child: Column(
         children: [
           // Marca
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.spa_outlined,
-                    color: AppColors.primary,
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Luna Spa',
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFFC77B84),
-                        height: 1.1,
-                      ),
-                    ),
-                    Text(
-                      isAdmin ? 'ESCRITORIO V2.5' : 'PORTAL ESPECIALISTA',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const Divider(color: _divider, height: 1),
-          const SizedBox(height: 10),
+          if (isAdmin) ...[
+            _adminBrand(),
+            const Divider(color: _divider, height: 1),
+            const SizedBox(height: 10),
+          ] else ...[
+            _specialistBrand(),
+            const SizedBox(height: 4),
+          ],
 
           // Navegación
           Expanded(
@@ -130,83 +96,210 @@ class AppSidebar extends StatelessWidget {
             ),
           ),
 
-          const Divider(color: _divider, height: 1),
-
           // Usuario + cerrar sesión
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 14,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        initials.isEmpty ? 'U' : initials,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            user?.roleDisplayName ?? '',
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
-                              color: _text,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 28,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _text,
-                      side: const BorderSide(color: _divider),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    icon: const Icon(Icons.logout_rounded, size: 12),
-                    label: Text(
-                      'Cerrar sesión',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    onPressed: () => _showLogoutDialog(context, auth),
-                  ),
-                ),
-              ],
+          if (isAdmin) ...[
+            const Divider(color: _divider, height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+              child: _userBlock(context, auth, isAdmin, name, initials),
             ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: _userBlock(context, auth, isAdmin, name, initials),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _adminBrand() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.spa_outlined,
+              color: AppColors.primary,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Luna Spa',
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFFC77B84),
+                  height: 1.1,
+                ),
+              ),
+              Text(
+                'ESCRITORIO V2.5',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _specialistBrand() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.spa_outlined,
+                color: Color(0xFFE7A2AA),
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Luna Spa',
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text(
+                'PORTAL DEL ESPECIALISTA',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 8,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFE7A2AA),
+                  letterSpacing: 0.4,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFB9D59A),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _userBlock(
+    BuildContext context,
+    AuthService auth,
+    bool isAdmin,
+    String name,
+    String initials,
+  ) {
+    final user = auth.currentUser;
+    return Column(
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 14,
+              backgroundColor: isAdmin
+                  ? AppColors.primary
+                  : AppColors.primaryContainer,
+              child: Text(
+                initials.isEmpty ? 'U' : initials,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: isAdmin ? Colors.white : AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Text(
+                    user?.roleDisplayName ?? '',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 9,
+                      color: _text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: isAdmin ? 12 : 10),
+        SizedBox(
+          width: double.infinity,
+          height: isAdmin ? 28 : 24,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: isAdmin ? _text : Colors.white,
+              backgroundColor: isAdmin ? null : const Color(0xFF1E2833),
+              side: isAdmin
+                  ? const BorderSide(color: _divider)
+                  : BorderSide.none,
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(isAdmin ? 6 : 4),
+              ),
+            ),
+            icon: const Icon(Icons.logout_rounded, size: 12),
+            label: Text(
+              'Cerrar sesión',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            onPressed: () => _showLogoutDialog(context, auth),
+          ),
+        ),
+      ],
     );
   }
 

@@ -3,520 +3,480 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../models/appointment_model.dart';
 import '../../models/schedule_request_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
-import '../../widgets/app_header.dart';
+import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/worker_page_header.dart';
 
+const _text = Color(0xFF1B2430);
+const _textSoft = Color(0xFF5B6472);
+const _fieldFill = Color(0xFFF7F6FB);
+const _fieldBorder = Color(0xFFE6CDD3);
+
+TextStyle _sans(
+  double size, {
+  Color color = _text,
+  FontWeight weight = FontWeight.w400,
+}) => GoogleFonts.plusJakartaSans(
+  fontSize: size,
+  color: color,
+  fontWeight: weight,
+);
+
+/// Solicitar horario fuera (diseño Stitch): formulario compacto de permisos,
+/// pausas médicas o bloqueos extraordinarios.
 class WorkerRequestScreen extends StatefulWidget {
-  const WorkerRequestScreen({super.key});
+  const WorkerRequestScreen({super.key, this.onNavigateTab});
+
+  final ValueChanged<int>? onNavigateTab;
 
   @override
   State<WorkerRequestScreen> createState() => _WorkerRequestScreenState();
 }
 
 class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
-  DateTime _selectedDate = DateTime.now();
-  String _selectedTimeSlot = '14:00 - 18:00 (Tarde)';
-  String _reasonCategory = 'Cita médica especialista';
-  final _justificationController = TextEditingController();
-
-  final List<String> _timeSlots = [
-    '09:00 - 13:00 (Mañana)',
-    '14:00 - 18:00 (Tarde)',
-    'Jornada Completa',
+  static const _reasons = [
+    'Permiso Personal / Trámites',
+    'Pausa Médica / Control',
+    'Capacitación Externa',
+    'Bloqueo Extraordinario',
   ];
 
-  final List<String> _categories = [
-    'Cita médica especialista',
-    'Asunto personal urgente',
-    'Capacitación externa',
-  ];
+  late DateTime _date;
+  String _reason = _reasons.first;
+  final _slotController = TextEditingController();
+  final _commentController = TextEditingController();
+  final _dateController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _setDate(_tomorrow());
+  }
+
+  void _setDate(DateTime d) {
+    _date = d;
+    _dateController.text = DateFormat('dd/MM/yyyy').format(d);
+  }
+
+  DateTime _tomorrow() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + 1);
+  }
 
   @override
   void dispose() {
-    _justificationController.dispose();
+    _slotController.dispose();
+    _commentController.dispose();
+    _dateController.dispose();
     super.dispose();
   }
 
-  void _submitRequest(
-    BuildContext context,
-    SpaDataService spaData,
-    AuthService auth,
-  ) {
-    if (_justificationController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor describe la justificación del permiso.'),
-        ),
-      );
+  void _reset() {
+    setState(() {
+      _setDate(_tomorrow());
+      _reason = _reasons.first;
+      _slotController.clear();
+      _commentController.clear();
+    });
+  }
+
+  List<AppointmentModel> _conflicts(SpaDataService spaData, String worker) =>
+      spaData.appointments.where((a) {
+        return a.date.year == _date.year &&
+            a.date.month == _date.month &&
+            a.date.day == _date.day &&
+            a.workerName == worker &&
+            a.status != 'Cancelada';
+      }).toList();
+
+  void _snack(String message, {Color? color}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
+
+  void _submit(SpaDataService spaData, AuthService auth) {
+    final slot = _slotController.text.trim();
+    final comment = _commentController.text.trim();
+    if (slot.isEmpty) {
+      _snack('Indica la franja horaria (ej. 14:00 a 17:00).');
+      return;
+    }
+    if (comment.isEmpty) {
+      _snack('Agrega un comentario o justificación para recepción.');
       return;
     }
 
     final user = auth.currentUser;
     final workerName = user?.name ?? 'Martín Vega';
+    final conflicts = _conflicts(spaData, workerName);
+    final conflict = conflicts.isEmpty ? null : conflicts.first;
 
-    // Check conflict
-    final conflictingApt = spaData.appointments.firstWhere((a) {
-      final isSameDate =
-          a.date.year == _selectedDate.year &&
-          a.date.month == _selectedDate.month &&
-          a.date.day == _selectedDate.day;
-      final isSameWorker = a.workerName == workerName;
-      return isSameDate && isSameWorker && a.status != 'Cancelada';
-    }, orElse: () => spaData.appointments.first);
-
-    final hasConflict = spaData.appointments.any((a) {
-      final isSameDate =
-          a.date.year == _selectedDate.year &&
-          a.date.month == _selectedDate.month &&
-          a.date.day == _selectedDate.day;
-      final isSameWorker = a.workerName == workerName;
-      return isSameDate && isSameWorker && a.status != 'Cancelada';
-    });
-
-    final newRequest = ScheduleRequestModel(
-      id: 'req-${DateTime.now().millisecondsSinceEpoch}',
-      workerId: user?.id ?? 'w-1',
-      workerName: workerName,
-      workerAvatar:
-          user?.avatarUrl ??
-          'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
-      workerRole: user?.specialty ?? 'Terapeuta Holístico Senior',
-      requestDate: _selectedDate,
-      timeSlot: _selectedTimeSlot,
-      reasonCategory: _reasonCategory,
-      justification: _justificationController.text.trim(),
-      status: 'Pendiente',
-      hasConflict: hasConflict,
-      conflictingAppointmentId: hasConflict ? conflictingApt.id : null,
-      conflictingClientName: hasConflict ? conflictingApt.clientName : null,
-      conflictingServiceName: hasConflict ? conflictingApt.serviceName : null,
-    );
-
-    spaData.createScheduleRequest(newRequest);
-    _justificationController.clear();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          hasConflict
-              ? 'Solicitud enviada a Dirección. Se detectó conflicto y requerirá reasignación.'
-              : 'Solicitud enviada exitosamente a Dirección.',
-        ),
-        backgroundColor: hasConflict
-            ? const Color(0xFF855A00)
-            : AppColors.tertiary,
+    spaData.createScheduleRequest(
+      ScheduleRequestModel(
+        id: 'req-${DateTime.now().millisecondsSinceEpoch}',
+        workerId: user?.id ?? 'w-1',
+        workerName: workerName,
+        workerAvatar:
+            user?.avatarUrl ??
+            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
+        workerRole: user?.specialty ?? 'Terapeuta Holístico Senior',
+        requestDate: _date,
+        timeSlot: slot,
+        reasonCategory: _reason,
+        justification: comment,
+        status: 'Pendiente',
+        hasConflict: conflict != null,
+        conflictingAppointmentId: conflict?.id,
+        conflictingClientName: conflict?.clientName,
+        conflictingServiceName: conflict?.serviceName,
       ),
     );
+
+    _reset();
+    _snack(
+      conflict != null
+          ? 'Solicitud enviada a Dirección. Se detectó conflicto y requerirá reasignación.'
+          : 'Solicitud enviada exitosamente a Dirección.',
+      color: conflict != null ? const Color(0xFF855A00) : AppColors.tertiary,
+    );
   }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 180)),
+    );
+    if (picked != null) setState(() => _setDate(picked));
+  }
+
+  InputDecoration _decoration({String? hint, Widget? suffix}) =>
+      InputDecoration(
+        hintText: hint,
+        hintStyle: _sans(12, color: const Color(0xFFA3A8B3)),
+        isDense: true,
+        filled: true,
+        fillColor: _fieldFill,
+        suffixIcon: suffix,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 10,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: _fieldBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.2),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: _fieldBorder),
+        ),
+      );
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Text(text, style: _sans(9, weight: FontWeight.w600)),
+  );
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final spaData = context.watch<SpaDataService>();
     final workerName = auth.currentUser?.name ?? 'Martín Vega';
-
+    final hasConflict = _conflicts(spaData, workerName).isNotEmpty;
     final myRequests = spaData.scheduleRequests
         .where((r) => r.workerName == workerName)
         .toList();
 
-    // Check potential conflict for current form selection
-    final hasConflictWithActiveAppointment = spaData.appointments.any((a) {
-      final isSameDate =
-          a.date.year == _selectedDate.year &&
-          a.date.month == _selectedDate.month &&
-          a.date.day == _selectedDate.day;
-      final isSameWorker = a.workerName == workerName;
-      return isSameDate && isSameWorker && a.status != 'Cancelada';
-    });
-
-    return Column(
-      children: [
-        AppHeader(
-          title: 'Solicitar Horario Fuera',
-          subtitle:
-              'Gestión de permisos personales, controles médicos y capacitaciones',
-        ),
-
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Left: Request Form
-                Expanded(
-                  flex: 5,
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Nueva Solicitud de Ausencia / Permiso',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Tu solicitud será revisada por la Dirección de Luna Spa.',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const Divider(height: 24),
-
-                        // Specialist prefilled
-                        Text(
-                          'Especialista Solicitante',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 14,
-                                child: Text(
-                                  workerName.isEmpty ? 'T' : workerName[0],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                workerName,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Date & Slot
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Fecha Solicitada',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  InkWell(
-                                    onTap: () async {
-                                      final picked = await showDatePicker(
-                                        context: context,
-                                        initialDate: _selectedDate,
-                                        firstDate: DateTime.now(),
-                                        lastDate: DateTime.now().add(
-                                          const Duration(days: 90),
-                                        ),
-                                      );
-                                      if (picked != null) {
-                                        setState(() => _selectedDate = picked);
-                                      }
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                          color: AppColors.border,
-                                        ),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.calendar_today_outlined,
-                                            size: 16,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            DateFormat(
-                                              'dd/MM/yyyy',
-                                            ).format(_selectedDate),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Bloque Horario',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  DropdownButtonFormField<String>(
-                                    value: _selectedTimeSlot,
-                                    isExpanded: true,
-                                    items: _timeSlots
-                                        .map(
-                                          (s) => DropdownMenuItem(
-                                            value: s,
-                                            child: Text(
-                                              s,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (val) => setState(
-                                      () => _selectedTimeSlot =
-                                          val ?? _selectedTimeSlot,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+    return Container(
+      color: const Color(0xFFF4F7FB),
+      child: Column(
+        children: [
+          const DesktopTopBar(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  WorkerPageHeader(
+                    eyebrow: 'Gestión de disponibilidad',
+                    title: 'Solicitar Horario Fuera',
+                    subtitle:
+                        'Registra peticiones de permisos, pausas médicas o bloqueos extraordinarios.',
+                    onBack: () => widget.onNavigateTab?.call(0),
+                  ),
+                  const SizedBox(height: 18),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildForm(spaData, auth, hasConflict),
+                          if (myRequests.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            _buildHistory(myRequests),
                           ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Motivo
-                        Text(
-                          'Categoría de Motivo',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        DropdownButtonFormField<String>(
-                          value: _reasonCategory,
-                          items: _categories
-                              .map(
-                                (c) =>
-                                    DropdownMenuItem(value: c, child: Text(c)),
-                              )
-                              .toList(),
-                          onChanged: (val) => setState(
-                            () => _reasonCategory = val ?? _reasonCategory,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Justification
-                        Text(
-                          'Justificación y Detalle',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _justificationController,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            hintText:
-                                'Explica el motivo de la salida médica o personal...',
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Conflict Live Notice
-                        if (hasConflictWithActiveAppointment) ...[
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFF3CD),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: const Color(0xFFFFEAA7),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Color(0xFF855A00),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'Atención: Tienes citas agendadas en esta fecha. Al enviar la solicitud, la dirección evaluará reasignar la clienta a otra terapeuta.',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      color: const Color(0xFF533800),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
                         ],
-
-                        SizedBox(
-                          width: double.infinity,
-                          height: 44,
-                          child: ElevatedButton.icon(
-                            icon: const Icon(Icons.send_outlined, size: 18),
-                            label: const Text('Enviar Solicitud a Dirección'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                            ),
-                            onPressed: () =>
-                                _submitRequest(context, spaData, auth),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 24),
-
-                // Right: Request History
-                Expanded(
-                  flex: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Mis Solicitudes Anteriores',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'Historial y estado de tus permisos',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        const Divider(height: 24),
-
-                        if (myRequests.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: Text('No has enviado solicitudes.'),
-                            ),
-                          )
-                        else
-                          ...myRequests.map((req) {
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${DateFormat('dd/MM/yyyy').format(req.requestDate)} • ${req.timeSlot}',
-                                          softWrap: true,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      StatusBadge(label: req.status),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    req.reasonCategory,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    req.justification,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  if (req.reassignedWorkerName != null) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Cita reasignada a: ${req.reassignedWorkerName}',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 11.5,
-                                        color: AppColors.tertiary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            );
-                          }),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildForm(SpaDataService spaData, AuthService auth, bool conflict) {
+    return HoverCard(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+      radius: 10,
+      border: Border.all(color: const Color(0xFFE6EBF2)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _label('Motivo del horario fuera'),
+          DropdownButtonFormField<String>(
+            initialValue: _reason,
+            isExpanded: true,
+            style: _sans(12),
+            icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+            decoration: _decoration(),
+            items: [
+              for (final r in _reasons)
+                DropdownMenuItem(value: r, child: Text(r)),
+            ],
+            onChanged: (v) => setState(() => _reason = v ?? _reason),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _label('Fecha'),
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: _pickDate,
+                        child: AbsorbPointer(
+                          child: TextField(
+                            controller: _dateController,
+                            readOnly: true,
+                            style: _sans(12),
+                            decoration: _decoration(
+                              suffix: const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 15,
+                                color: _text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _label('Franja Horaria'),
+                    TextField(
+                      controller: _slotController,
+                      style: _sans(12),
+                      decoration: _decoration(hint: 'Ej. 14:00 a 17:00'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _label('Comentario o Justificación'),
+          TextField(
+            controller: _commentController,
+            maxLines: 3,
+            style: _sans(12),
+            decoration: _decoration(
+              hint: 'Detalla el requerimiento para la coordinación de recepción...',
+            ),
+          ),
+          if (conflict) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF6DD),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFFFE7A3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 15,
+                    color: Color(0xFF855A00),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Tienes citas agendadas en esta fecha. Dirección evaluará '
+                      'reasignarlas a otro especialista.',
+                      style: _sans(
+                        9.5,
+                        color: const Color(0xFF533800),
+                        weight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              _OutlineButton(label: 'Cancelar', onTap: _reset),
+              const SizedBox(width: 8),
+              WorkerPrimaryButton(
+                icon: Icons.send_outlined,
+                label: 'Enviar Solicitud',
+                bold: true,
+                onTap: () => _submit(spaData, auth),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistory(List<ScheduleRequestModel> requests) {
+    return HoverCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+      radius: 10,
+      border: Border.all(color: const Color(0xFFE6EBF2)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Mis solicitudes',
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: _text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final req in requests)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF7F8FC),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${DateFormat('dd/MM/yyyy').format(req.requestDate)} • ${req.timeSlot}',
+                          style: _sans(10.5, weight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          req.reasonCategory,
+                          style: _sans(
+                            9.5,
+                            color: AppColors.primary,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                        if (req.justification.isNotEmpty)
+                          Text(
+                            req.justification,
+                            style: _sans(9.5, color: _textSoft),
+                          ),
+                        if (req.reassignedWorkerName != null)
+                          Text(
+                            'Cita reasignada a: ${req.reassignedWorkerName}',
+                            style: _sans(
+                              9.5,
+                              color: AppColors.tertiary,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  StatusBadge(label: req.status),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OutlineButton extends StatefulWidget {
+  const _OutlineButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_OutlineButton> createState() => _OutlineButtonState();
+}
+
+class _OutlineButtonState extends State<_OutlineButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: _hover ? const Color(0xFFF4F7FB) : Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _text.withValues(alpha: 0.7)),
+          ),
+          child: Text(widget.label, style: _sans(11.5)),
         ),
-      ],
+      ),
     );
   }
 }

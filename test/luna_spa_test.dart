@@ -176,10 +176,96 @@ void main() {
       );
 
       expect(find.text('Luna Spa'), findsWidgets);
-      expect(find.text('Bienvenida'), findsOneWidget);
+      expect(find.text('¿Cómo deseas ingresar hoy?'), findsOneWidget);
       expect(find.text('Elena Morales (Admin)'), findsNothing);
       expect(find.text('Martín Vega (Terapeuta)'), findsNothing);
-      expect(find.text('Ingresar al Sistema'), findsOneWidget);
+    });
+  });
+
+  group('Luna Spa - Agenda y disponibilidad', () {
+    test('Detecta choque de horario por especialista y por cabina', () {
+      final spaData = SpaDataService();
+      final apt = spaData.appointments.firstWhere((a) => a.id == 'apt-103');
+      // Misma especialista, horario superpuesto (14:00 dura 90 min).
+      expect(
+        spaData.findScheduleConflict(
+          date: apt.date,
+          time: '15:00',
+          durationMinutes: 60,
+          workerName: apt.workerName,
+        )?.id,
+        apt.id,
+      );
+      // Otra especialista pero en la misma cabina.
+      expect(
+        spaData.findScheduleConflict(
+          date: apt.date,
+          time: '14:30',
+          durationMinutes: 30,
+          workerName: 'Laura Rojas',
+          cabin: apt.cabinNumber,
+        )?.id,
+        apt.id,
+      );
+      // Justo al terminar ya está libre.
+      expect(
+        spaData.findScheduleConflict(
+          date: apt.date,
+          time: '15:30',
+          durationMinutes: 60,
+          workerName: apt.workerName,
+        ),
+        isNull,
+      );
+    });
+
+    test('Reagendar conserva el estado de una cita sin anticipo', () {
+      final spaData = SpaDataService();
+      final pending = spaData.appointments.firstWhere(
+        (a) => a.status == 'Pendiente',
+      );
+      spaData.rescheduleAppointment(
+        pending.id,
+        pending.date.add(const Duration(days: 3)),
+        '10:00',
+      );
+      final updated = spaData.appointments.firstWhere(
+        (a) => a.id == pending.id,
+      );
+      expect(updated.status, 'Pendiente');
+      expect(updated.time, '10:00');
+    });
+
+    test('Renombrar a una especialista mantiene sus citas', () {
+      final spaData = SpaDataService();
+      final martin = spaData.workers.firstWhere((w) => w.name == 'Martín Vega');
+      final before = spaData.appointments
+          .where((a) => a.workerName == 'Martín Vega')
+          .length;
+      spaData.updateWorker(martin.copyWith(name: 'Martín Vega Soto'));
+      expect(
+        spaData.appointments
+            .where((a) => a.workerName == 'Martín Vega Soto')
+            .length,
+        before,
+      );
+    });
+
+    test('Lee franjas horarias escritas a mano', () {
+      expect(SpaDataService.parseTimeRange('14:00 a 17:00'), (840, 1020));
+      expect(SpaDataService.parseTimeRange('09:00 - 13:00 (Mañana)'), (
+        540,
+        780,
+      ));
+      expect(SpaDataService.parseTimeRange('17:00 a 14:00'), isNull);
+      expect(SpaDataService.parseTimeRange('en la tarde'), isNull);
+    });
+
+    test('Las especialistas activas usan el mismo estado "Activo"', () {
+      final spaData = SpaDataService();
+      for (final w in spaData.workers) {
+        expect(['Activo', 'Permiso', 'Inactivo'], contains(w.status));
+      }
     });
   });
 }

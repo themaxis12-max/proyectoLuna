@@ -103,14 +103,20 @@ class _NewAppointmentDialogState extends State<_NewAppointmentDialog> {
       _selectedClient = widget.spaData.clients.first;
     }
 
-    if (widget.spaData.services.isNotEmpty) {
-      _selectedService = widget.spaData.services.first;
+    if (_services.isNotEmpty) {
+      _selectedService = _services.first;
     }
 
-    if (widget.spaData.workers.isNotEmpty) {
-      _selectedWorker = widget.spaData.workers.first;
+    if (_workers.isNotEmpty) {
+      _selectedWorker = _workers.first;
     }
   }
+
+  // Solo servicios activos y especialistas disponibles pueden agendarse.
+  List<ServiceModel> get _services =>
+      widget.spaData.services.where((s) => s.isActive).toList();
+  List<WorkerModel> get _workers =>
+      widget.spaData.workers.where((w) => w.status == 'Activo').toList();
 
   @override
   void dispose() {
@@ -125,8 +131,32 @@ class _NewAppointmentDialogState extends State<_NewAppointmentDialog> {
 
     final total = _selectedService!.price;
     final advanceRequired = _selectedService!.advanceDeposit30;
-    final amountPaid = _registerDepositNow ? advanceRequired : 0.0;
 
+    final clash = widget.spaData.findScheduleConflict(
+      date: _selectedDate,
+      time: _selectedTime,
+      durationMinutes: _selectedService!.durationMinutes,
+      workerName: _selectedWorker!.name,
+      cabin: _selectedCabin,
+    );
+    if (clash != null) {
+      final sameWorker = clash.workerName == _selectedWorker!.name;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            sameWorker
+                ? '${_selectedWorker!.name} ya tiene una cita a las ${clash.time} (${clash.clientName}). Elige otro horario.'
+                : '$_selectedCabin está ocupada a las ${clash.time} por ${clash.clientName}. Elige otra cabina u horario.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    // La cita nace sin pagos: el anticipo se registra abajo con
+    // registerPayment, que suma el monto y la confirma. (Antes se sumaba dos
+    // veces y la cita quedaba con el 60 % abonado.)
     final newApt = AppointmentModel(
       id: 'apt-${DateTime.now().millisecondsSinceEpoch}',
       clientName: _selectedClient!.name,
@@ -139,10 +169,10 @@ class _NewAppointmentDialogState extends State<_NewAppointmentDialog> {
       totalAmount: total,
       workerName: _selectedWorker!.name,
       workerAvatar: _selectedWorker!.avatarUrl,
-      date: _selectedDate,
+      date: DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day),
       time: _selectedTime,
-      status: _registerDepositNow ? 'Confirmada' : 'Pendiente',
-      amountPaid: amountPaid,
+      status: 'Pendiente',
+      amountPaid: 0,
       cabinNumber: _selectedCabin,
       notes: _notesController.text.trim().isEmpty ? 'Reservación programada desde panel administrativo.' : _notesController.text.trim(),
     );
@@ -249,7 +279,7 @@ class _NewAppointmentDialogState extends State<_NewAppointmentDialog> {
                       const SizedBox(height: 6),
                       DropdownButtonFormField<ServiceModel>(
                         value: _selectedService,
-                        items: widget.spaData.services.map((s) {
+                        items: _services.map((s) {
                           return DropdownMenuItem(
                             value: s,
                             child: Text('${s.name} (${s.durationMinutes} min) - ${currency.format(s.price)}'),
@@ -274,7 +304,7 @@ class _NewAppointmentDialogState extends State<_NewAppointmentDialog> {
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<WorkerModel>(
                                   value: _selectedWorker,
-                                  items: widget.spaData.workers.map((w) {
+                                  items: _workers.map((w) {
                                     return DropdownMenuItem(
                                       value: w,
                                       child: Text(w.name),
@@ -564,10 +594,27 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   }
 
   void _submitPayment() {
-    final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    // En Chile se escribe "45.000": se quitan puntos, comas y espacios antes
+    // de convertir (antes "45.000" se leía como 45 pesos).
+    final digits = _amountController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final amount = double.tryParse(digits) ?? 0.0;
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Por favor ingresa un monto válido mayor a 0.')),
+      );
+      return;
+    }
+    final balance = widget.appointment.balanceDue;
+    if (amount > balance) {
+      final currency = NumberFormat.currency(locale: 'es_CL', symbol: '\$', decimalDigits: 0);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            balance <= 0
+                ? 'Esta cita ya está pagada en su totalidad.'
+                : 'El monto supera el saldo pendiente (${currency.format(balance)}).',
+          ),
+        ),
       );
       return;
     }
@@ -789,14 +836,44 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
     '16:00', '16:30', '17:00', '17:30', '18:00'
   ];
 
+  DateTime get _today {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
   @override
   void initState() {
     super.initState();
-    _newDate = widget.appointment.date.add(const Duration(days: 1));
-    _newTime = widget.appointment.time;
+    // La fecha propuesta nunca puede quedar antes de hoy: el selector de
+    // fecha se cierra con error si la fecha inicial es anterior a la mínima.
+    final proposed = widget.appointment.date.add(const Duration(days: 1));
+    final d = DateTime(proposed.year, proposed.month, proposed.day);
+    _newDate = d.isBefore(_today) ? _today : d;
+    _newTime = _slots.contains(widget.appointment.time)
+        ? widget.appointment.time
+        : _slots.first;
   }
 
   void _confirmReschedule() {
+    final clash = widget.spaData.findScheduleConflict(
+      date: _newDate,
+      time: _newTime,
+      durationMinutes: widget.appointment.durationMinutes,
+      workerName: widget.appointment.workerName,
+      cabin: widget.appointment.cabinNumber,
+      ignoreId: widget.appointment.id,
+    );
+    if (clash != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Ese horario choca con la cita de ${clash.clientName} a las ${clash.time}. Elige otro.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
     widget.spaData.rescheduleAppointment(widget.appointment.id, _newDate, _newTime);
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -845,8 +922,8 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
                   final picked = await showDatePicker(
                     context: context,
                     initialDate: _newDate,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 90)),
+                    firstDate: _today,
+                    lastDate: _today.add(const Duration(days: 90)),
                   );
                   if (picked != null) {
                     setState(() => _newDate = picked);

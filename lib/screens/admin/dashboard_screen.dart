@@ -99,9 +99,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     int countStatus(String status) =>
         todayAppointments.where((a) => a.status == status).length;
 
-    final statusFilter = _filters
-        .firstWhere((f) => f.$1 == _selectedFilter)
-        .$2;
+    final statusFilter = _filters.firstWhere((f) => f.$1 == _selectedFilter).$2;
     final query = _search.trim().toLowerCase();
     final filtered = todayAppointments.where((a) {
       if (statusFilter != null && a.status != statusFilter) return false;
@@ -254,11 +252,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         valueLabel: 'por revisar',
         footer: Row(
           children: [
-            Text(
-              '$conflicts con conflicto de turno',
-              style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
+            Expanded(
+              child: Text(
+                '$conflicts con conflicto de turno',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 6),
             _LinkText(
               label: 'Revisar bandeja →',
               onTap: () => widget.onNavigateTab?.call(6),
@@ -428,8 +430,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         )
                       else
                         for (var i = 0; i < filtered.length; i++) ...[
-                          if (i > 0)
-                            const Divider(height: 1, color: _P.line),
+                          if (i > 0) const Divider(height: 1, color: _P.line),
                           _AppointmentRow(
                             apt: filtered[i],
                             currency: currency,
@@ -766,48 +767,52 @@ class _KpiCardState extends State<_KpiCard> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    style: _sans(
-                      8.5,
-                      color: _P.text,
-                      weight: FontWeight.w600,
-                      spacing: 0.4,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        style: _sans(
+                          8.5,
+                          color: _P.text,
+                          weight: FontWeight.w600,
+                          spacing: 0.4,
+                        ),
+                      ),
                     ),
-                  ),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: widget.iconBg,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Icon(
+                        widget.icon,
+                        size: 13,
+                        color: widget.iconColor,
+                      ),
+                    ),
+                  ],
                 ),
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: widget.iconBg,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Icon(widget.icon, size: 13, color: widget.iconColor),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      widget.value,
+                      style: _serif(
+                        24,
+                        color: widget.valueColor,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(widget.valueLabel, style: _sans(10, color: _P.text)),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  widget.value,
-                  style: _serif(
-                    24,
-                    color: widget.valueColor,
-                    weight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(widget.valueLabel, style: _sans(10, color: _P.text)),
-              ],
-            ),
-            const SizedBox(height: 10),
+                const SizedBox(height: 10),
               ],
             ),
             widget.footer,
@@ -841,11 +846,7 @@ class _LinkTextState extends State<_LinkText> {
         onTap: widget.onTap,
         child: Text(
           widget.label,
-          style: _sans(
-            8.5,
-            color: _P.rose,
-            weight: FontWeight.w600,
-          ).copyWith(
+          style: _sans(8.5, color: _P.rose, weight: FontWeight.w600).copyWith(
             decoration: _hover ? TextDecoration.underline : null,
             decorationColor: _P.rose,
           ),
@@ -1024,10 +1025,7 @@ class _AppointmentRowState extends State<_AppointmentRow> {
                           weight: FontWeight.w700,
                         ),
                       ),
-                      Text(
-                        'Cliente regular',
-                        style: _sans(8, color: _P.text),
-                      ),
+                      Text('Cliente regular', style: _sans(8, color: _P.text)),
                     ],
                   ),
                 ),
@@ -1118,27 +1116,31 @@ class _AppointmentRowState extends State<_AppointmentRow> {
       style: _sans(8.5, color: _P.text, style: FontStyle.italic, height: 1.9),
     );
 
-    final (String label, Color color, String next)? action = switch (apt
-        .status) {
-      'En curso' => ('Finalizar', _P.olive, 'Finalizada'),
-      'Confirmada' => ('Iniciar', _P.rose, 'En curso'),
-      'Pendiente' => ('Confirmar', _P.olive, 'Confirmada'),
-      _ => null,
-    };
+    final (String label, Color color, String next)? action =
+        switch (apt.status) {
+          'En curso' => ('Finalizar', _P.olive, 'Finalizada'),
+          'Confirmada' => ('Iniciar', _P.rose, 'En curso'),
+          'Pendiente' => ('Confirmar', _P.olive, 'Confirmada'),
+          _ => null,
+        };
 
     if (action == null) {
       return italic(
-        apt.status == 'Cancelada' ? 'Atención\ncancelada' : 'Atención\ncompletada',
+        apt.status == 'Cancelada'
+            ? 'Atención\ncancelada'
+            : 'Atención\ncompletada',
       );
     }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        _SmallButton(
-          label: action.$1,
-          color: action.$2,
-          onTap: () => widget.onAdvance(action.$3),
+        Flexible(
+          child: _SmallButton(
+            label: action.$1,
+            color: action.$2,
+            onTap: () => widget.onAdvance(action.$3),
+          ),
         ),
         const SizedBox(width: 6),
         Tooltip(
@@ -1166,12 +1168,7 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color bg, Color fg, IconData? icon, bool dot) = switch (status) {
-      'Finalizada' => (
-        _P.greenSoft,
-        _P.greenText,
-        Icons.check,
-        false,
-      ),
+      'Finalizada' => (_P.greenSoft, _P.greenText, Icons.check, false),
       'En curso' => (_P.pink, _P.rose, null, false),
       'Confirmada' => (_P.greenSoft, _P.greenText, null, true),
       'Pendiente' => (_P.softBlue, const Color(0xFF34506F), null, true),
@@ -1200,9 +1197,13 @@ class _StatusPill extends StatelessWidget {
             ),
             const SizedBox(width: 4),
           ],
-          Text(
-            status,
-            style: _sans(8.5, color: fg, weight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _sans(8.5, color: fg, weight: FontWeight.w600),
+            ),
           ),
         ],
       ),

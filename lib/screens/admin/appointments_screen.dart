@@ -557,8 +557,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   size: 18,
                   color: AppColors.tertiary,
                 ),
-                onPressed: () =>
-                    AppointmentModals.showPaymentDialog(context, spaData, apt),
+                // Sin cobros en citas canceladas o ya pagadas.
+                onPressed: apt.status == 'Cancelada' || apt.balanceDue <= 0
+                    ? null
+                    : () => AppointmentModals.showPaymentDialog(
+                        context,
+                        spaData,
+                        apt,
+                      ),
               ),
               IconButton(
                 tooltip: 'Reagendar',
@@ -567,11 +573,15 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   size: 18,
                   color: AppColors.primary,
                 ),
-                onPressed: () => AppointmentModals.showRescheduleDialog(
-                  context,
-                  spaData,
-                  apt,
-                ),
+                // Solo se reagendan citas que aún no comienzan.
+                onPressed:
+                    apt.status == 'Pendiente' || apt.status == 'Confirmada'
+                    ? () => AppointmentModals.showRescheduleDialog(
+                        context,
+                        spaData,
+                        apt,
+                      )
+                    : null,
               ),
               IconButton(
                 tooltip: 'Cancelar Cita',
@@ -580,8 +590,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   size: 18,
                   color: AppColors.error,
                 ),
-                onPressed: () =>
-                    AppointmentModals.showCancelDialog(context, spaData, apt),
+                onPressed:
+                    apt.status == 'Cancelada' || apt.status == 'Finalizada'
+                    ? null
+                    : () => AppointmentModals.showCancelDialog(
+                        context,
+                        spaData,
+                        apt,
+                      ),
               ),
             ],
           ),

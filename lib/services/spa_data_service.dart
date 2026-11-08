@@ -23,7 +23,8 @@ class SpaDataService extends ChangeNotifier {
   List<ClientModel> get clients => List.unmodifiable(_clients);
   List<ServiceModel> get services => List.unmodifiable(_services);
   List<WorkerModel> get workers => List.unmodifiable(_workers);
-  List<ScheduleRequestModel> get scheduleRequests => List.unmodifiable(_scheduleRequests);
+  List<ScheduleRequestModel> get scheduleRequests =>
+      List.unmodifiable(_scheduleRequests);
 
   // Inicialización con el conjunto de datos de Stitch
   void _seedInitialData() {
@@ -38,33 +39,38 @@ class SpaDataService extends ChangeNotifier {
         name: 'Valentina Rossi',
         email: 'valentina.rossi@email.com',
         phone: '+56 9 8765 4321',
-        avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120',
         status: 'Activa',
         totalVisits: 12,
         lastVisit: today.subtract(const Duration(days: 4)),
         notes: 'Clienta VIP preferencial. Le gusta té verde de bienvenida.',
         allergies: 'Alérgica a aceite de eucalipto.',
-        preferences: 'Aromaterapia de lavanda francesa y música ambiental a bajo volumen.',
+        preferences:
+            'Aromaterapia de lavanda francesa y música ambiental a bajo volumen.',
       ),
       ClientModel(
         id: 'c-2',
         name: 'Mariana Costa',
         email: 'mariana.costa@email.com',
         phone: '+56 9 7654 3210',
-        avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120',
         status: 'Activa',
         totalVisits: 8,
         lastVisit: today.subtract(const Duration(days: 8)),
         notes: 'Piel con tendencia seca y sensible.',
         allergies: 'Ninguna conocida.',
-        preferences: 'Tratamientos dermocosméticos hidratantes y cabina templada.',
+        preferences:
+            'Tratamientos dermocosméticos hidratantes y cabina templada.',
       ),
       ClientModel(
         id: 'c-3',
         name: 'Sofía Morales',
         email: 'sofia.m@email.com',
         phone: '+56 9 6543 2109',
-        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120',
         status: 'Activa',
         totalVisits: 5,
         lastVisit: today.subtract(const Duration(days: 10)),
@@ -76,7 +82,8 @@ class SpaDataService extends ChangeNotifier {
         name: 'Camila Silva',
         email: 'camila.s@email.com',
         phone: '+56 9 5432 1098',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
         status: 'Activa',
         totalVisits: 3,
         lastVisit: today.subtract(const Duration(days: 13)),
@@ -87,7 +94,8 @@ class SpaDataService extends ChangeNotifier {
         name: 'Lucía Méndez',
         email: 'lucia.m@email.com',
         phone: '+56 9 4321 0987',
-        avatarUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=120',
         status: 'Activa',
         totalVisits: 2,
         lastVisit: today.subtract(const Duration(days: 18)),
@@ -97,7 +105,8 @@ class SpaDataService extends ChangeNotifier {
         name: 'Claudia Soto',
         email: 'claudia.soto@email.com',
         phone: '+56 9 3210 9876',
-        avatarUrl: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=120',
         status: 'Inactiva',
         totalVisits: 4,
         lastVisit: today.subtract(const Duration(days: 45)),
@@ -109,7 +118,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-1',
         name: 'Masaje Relajante Aromático',
         category: 'Masajes',
-        description: 'Terapia corporal con aceites esenciales botánicos y técnicas de relajación profunda.',
+        description:
+            'Terapia corporal con aceites esenciales botánicos y técnicas de relajación profunda.',
         durationMinutes: 60,
         price: 45000,
       ),
@@ -117,7 +127,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-2',
         name: 'Masaje Piedras Calientes',
         category: 'Masajes',
-        description: 'Piedras volcánicas a temperatura ideal para distender contracturas y armonizar la energía.',
+        description:
+            'Piedras volcánicas a temperatura ideal para distender contracturas y armonizar la energía.',
         durationMinutes: 75,
         price: 55000,
       ),
@@ -125,7 +136,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-3',
         name: 'Masaje Tejido Profundo',
         category: 'Masajes',
-        description: 'Presión firme para liberar nudos musculares crónicos y fatiga postural acumulada.',
+        description:
+            'Presión firme para liberar nudos musculares crónicos y fatiga postural acumulada.',
         durationMinutes: 60,
         price: 50000,
       ),
@@ -133,7 +145,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-4',
         name: 'Facial Hidratación Profunda',
         category: 'Faciales',
-        description: 'Nutrición dérmica con ácido hialurónico, velo de colágeno y fototerapia LED regeneradora.',
+        description:
+            'Nutrición dérmica con ácido hialurónico, velo de colágeno y fototerapia LED regeneradora.',
         durationMinutes: 60,
         price: 48000,
       ),
@@ -141,7 +154,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-5',
         name: 'Limpieza Facial Purificante',
         category: 'Faciales',
-        description: 'Exfoliación enzimática, extracción suave y mascarilla calmante de arcilla rosada.',
+        description:
+            'Exfoliación enzimática, extracción suave y mascarilla calmante de arcilla rosada.',
         durationMinutes: 50,
         price: 42000,
       ),
@@ -149,7 +163,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-6',
         name: 'Ritual Luna Serenidad',
         category: 'Rituales',
-        description: 'Experiencia premium que combina hidroterapia con sales del Mar Muerto, masaje y facial botánico.',
+        description:
+            'Experiencia premium que combina hidroterapia con sales del Mar Muerto, masaje y facial botánico.',
         durationMinutes: 90,
         price: 75000,
       ),
@@ -157,7 +172,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-7',
         name: 'Ritual Renacer de Oro',
         category: 'Rituales',
-        description: 'Envoltura corporal con micropartículas de oro coloidal, masaje holístico y champán de cortesía.',
+        description:
+            'Envoltura corporal con micropartículas de oro coloidal, masaje holístico y champán de cortesía.',
         durationMinutes: 120,
         price: 95000,
       ),
@@ -165,7 +181,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-8',
         name: 'Hidroterapia & Sauna Herbal',
         category: 'Hidroterapia',
-        description: 'Circuito termal privado con jacuzzi de eucalipto y sauna seco aromático.',
+        description:
+            'Circuito termal privado con jacuzzi de eucalipto y sauna seco aromático.',
         durationMinutes: 45,
         price: 35000,
       ),
@@ -174,7 +191,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-promo-1',
         name: 'Pack Parejas Serenidad',
         category: 'Rituales',
-        description: 'Circuito privado para 2 personas: Masaje de lavanda + jacuzzi con pétalos y espumante.',
+        description:
+            'Circuito privado para 2 personas: Masaje de lavanda + jacuzzi con pétalos y espumante.',
         durationMinutes: 90,
         price: 120000,
         isPromotion: true,
@@ -185,7 +203,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-promo-2',
         name: 'Dúo Facial Glow + Espalda',
         category: 'Faciales',
-        description: 'Higiene facial con vitamina C combinada con masaje express descontracturante de espalda.',
+        description:
+            'Higiene facial con vitamina C combinada con masaje express descontracturante de espalda.',
         durationMinutes: 75,
         price: 68000,
         isPromotion: true,
@@ -196,7 +215,8 @@ class SpaDataService extends ChangeNotifier {
         id: 'srv-promo-3',
         name: 'Plan Detox Primavera',
         category: 'Hidroterapia',
-        description: 'Sesión de hidroterapia con sales marinas seguida de drenaje linfático suave y tisana détox.',
+        description:
+            'Sesión de hidroterapia con sales marinas seguida de drenaje linfático suave y tisana détox.',
         durationMinutes: 100,
         price: 80000,
         isPromotion: true,
@@ -212,7 +232,8 @@ class SpaDataService extends ChangeNotifier {
         roleName: 'Terapeuta Holístico Senior',
         email: 'martin@lunaspa.com',
         phone: '+56 9 7234 5678',
-        avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
         status: 'Activo',
         workingHours: '09:00 - 18:00',
         specialties: ['Masajes', 'Hidroterapia', 'Rituales'],
@@ -224,8 +245,9 @@ class SpaDataService extends ChangeNotifier {
         roleName: 'Especialista Facial & Dermoestética',
         email: 'camila.n@lunaspa.com',
         phone: '+56 9 8345 6789',
-        avatarUrl: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
-        status: 'Activa',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
+        status: 'Activo',
         workingHours: '10:00 - 19:00',
         specialties: ['Faciales', 'Rituales'],
         assignedAppointmentsCount: 3,
@@ -236,8 +258,9 @@ class SpaDataService extends ChangeNotifier {
         roleName: 'Masoterapeuta & Quiromasaje',
         email: 'daniela.p@lunaspa.com',
         phone: '+56 9 9456 7890',
-        avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120',
-        status: 'Activa',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120',
+        status: 'Activo',
         workingHours: '09:00 - 18:00',
         specialties: ['Masajes', 'Descontracturante'],
         assignedAppointmentsCount: 2,
@@ -248,7 +271,8 @@ class SpaDataService extends ChangeNotifier {
         roleName: 'Terapeuta Floral & Spa',
         email: 'laura.r@lunaspa.com',
         phone: '+56 9 6567 8901',
-        avatarUrl: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=120',
+        avatarUrl:
+            'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=120',
         status: 'Permiso',
         workingHours: '11:00 - 20:00',
         specialties: ['Rituales', 'Hidroterapia'],
@@ -262,13 +286,15 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Valentina Rossi',
         clientPhone: '+56 9 8765 4321',
         clientEmail: 'valentina.rossi@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120',
         serviceName: 'Masaje Relajante Aromático',
         serviceCategory: 'Masajes',
         durationMinutes: 60,
         totalAmount: 45000,
         workerName: 'Martín Vega',
-        workerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
         date: today,
         time: '09:30',
         status: 'En curso',
@@ -301,13 +327,15 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Mariana Costa',
         clientPhone: '+56 9 7654 3210',
         clientEmail: 'mariana.costa@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120',
         serviceName: 'Facial Hidratación Profunda',
         serviceCategory: 'Faciales',
         durationMinutes: 60,
         totalAmount: 48000,
         workerName: 'Camila Navarrete',
-        workerAvatar: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
         date: today,
         time: '11:00',
         status: 'Confirmada',
@@ -331,19 +359,22 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Sofía Morales',
         clientPhone: '+56 9 6543 2109',
         clientEmail: 'sofia.m@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120',
         serviceName: 'Ritual Luna Serenidad',
         serviceCategory: 'Rituales',
         durationMinutes: 90,
         totalAmount: 75000,
         workerName: 'Martín Vega',
-        workerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
         date: today,
         time: '14:00',
         status: 'Confirmada',
         amountPaid: 22500, // 30% pagado, saldo $52.500
         cabinNumber: 'Cabina 3 - Suite',
-        notes: 'Tiene conflicto con solicitud de horario médico de Martín Vega.',
+        notes:
+            'Tiene conflicto con solicitud de horario médico de Martín Vega.',
         payments: [
           PaymentModel(
             id: 'pay-4',
@@ -361,13 +392,15 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Camila Silva',
         clientPhone: '+56 9 5432 1098',
         clientEmail: 'camila.s@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
         serviceName: 'Masaje Piedras Calientes',
         serviceCategory: 'Masajes',
         durationMinutes: 75,
         totalAmount: 55000,
         workerName: 'Daniela Paz',
-        workerAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120',
         date: today,
         time: '15:30',
         status: 'Pendiente',
@@ -380,13 +413,15 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Lucía Méndez',
         clientPhone: '+56 9 4321 0987',
         clientEmail: 'lucia.m@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=120',
         serviceName: 'Limpieza Facial Purificante',
         serviceCategory: 'Faciales',
         durationMinutes: 50,
         totalAmount: 42000,
         workerName: 'Camila Navarrete',
-        workerAvatar: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
         date: today,
         time: '17:00',
         status: 'Confirmada',
@@ -411,13 +446,15 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Andrea Herrera',
         clientPhone: '+56 9 2198 7654',
         clientEmail: 'andrea.h@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1548142813-c348350df52b?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1548142813-c348350df52b?w=120',
         serviceName: 'Masaje Tejido Profundo',
         serviceCategory: 'Masajes',
         durationMinutes: 60,
         totalAmount: 50000,
         workerName: 'Daniela Paz',
-        workerAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120',
         date: tomorrow,
         time: '10:00',
         status: 'Confirmada',
@@ -441,13 +478,15 @@ class SpaDataService extends ChangeNotifier {
         clientName: 'Beatriz Castro',
         clientPhone: '+56 9 1087 6543',
         clientEmail: 'beatriz.c@email.com',
-        clientAvatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120',
+        clientAvatar:
+            'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120',
         serviceName: 'Ritual Renacer de Oro',
         serviceCategory: 'Rituales',
         durationMinutes: 120,
         totalAmount: 95000,
         workerName: 'Martín Vega',
-        workerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
         date: dayAfterTomorrow,
         time: '11:30',
         status: 'Confirmada',
@@ -473,12 +512,14 @@ class SpaDataService extends ChangeNotifier {
         id: 'req-1',
         workerId: 'w-1',
         workerName: 'Martín Vega',
-        workerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
         workerRole: 'Terapeuta Holístico Senior',
         requestDate: today,
         timeSlot: '14:00 - 18:00',
         reasonCategory: 'Cita médica especialista',
-        justification: 'Control oftalmológico anual con dilatación pupilar programado en Clínica Alemana.',
+        justification:
+            'Control oftalmológico anual con dilatación pupilar programado en Clínica Alemana.',
         status: 'Pendiente',
         hasConflict: true,
         conflictingAppointmentId: 'apt-103',
@@ -489,12 +530,14 @@ class SpaDataService extends ChangeNotifier {
         id: 'req-2',
         workerId: 'w-4',
         workerName: 'Laura Rojas',
-        workerAvatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=120',
+        workerAvatar:
+            'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=120',
         workerRole: 'Terapeuta Floral & Spa',
         requestDate: today.add(const Duration(days: 4)),
         timeSlot: '09:00 - 13:00',
         reasonCategory: 'Asunto personal urgente',
-        justification: 'Trámite notarial y bancario impostergable en el centro.',
+        justification:
+            'Trámite notarial y bancario impostergable en el centro.',
         status: 'Pendiente',
         hasConflict: false,
       ),
@@ -519,10 +562,10 @@ class SpaDataService extends ChangeNotifier {
   void rescheduleAppointment(String id, DateTime newDate, String newTime) {
     final index = _appointments.indexWhere((a) => a.id == id);
     if (index != -1) {
+      // Se conserva el estado: reagendar no confirma una cita sin anticipo.
       _appointments[index] = _appointments[index].copyWith(
-        date: newDate,
+        date: DateTime(newDate.year, newDate.month, newDate.day),
         time: newTime,
-        status: 'Confirmada',
       );
       notifyListeners();
     }
@@ -549,7 +592,10 @@ class SpaDataService extends ChangeNotifier {
     final index = _appointments.indexWhere((a) => a.id == appointmentId);
     if (index != -1) {
       final current = _appointments[index];
-      final newAmountPaid = (current.amountPaid + amount).clamp(0.0, current.totalAmount);
+      final newAmountPaid = (current.amountPaid + amount).clamp(
+        0.0,
+        current.totalAmount,
+      );
       final newPayment = PaymentModel(
         id: 'pay-${DateTime.now().millisecondsSinceEpoch}',
         appointmentId: appointmentId,
@@ -561,10 +607,12 @@ class SpaDataService extends ChangeNotifier {
         notes: notes,
       );
 
-      final updatedPayments = List<PaymentModel>.from(current.payments)..add(newPayment);
+      final updatedPayments = List<PaymentModel>.from(current.payments)
+        ..add(newPayment);
 
       String newStatus = current.status;
-      if (newStatus == 'Pendiente' && newAmountPaid >= current.advanceDepositRequired) {
+      if (newStatus == 'Pendiente' &&
+          newAmountPaid >= current.advanceDepositRequired) {
         newStatus = 'Confirmada';
       }
 
@@ -587,7 +635,20 @@ class SpaDataService extends ChangeNotifier {
   void updateClient(ClientModel client) {
     final index = _clients.indexWhere((c) => c.id == client.id);
     if (index != -1) {
+      final old = _clients[index];
       _clients[index] = client;
+      // Las citas guardan una copia de los datos de la clienta: se actualizan
+      // para que su historial no se pierda al cambiarle el nombre.
+      for (var i = 0; i < _appointments.length; i++) {
+        final a = _appointments[i];
+        if (a.clientName == old.name) {
+          _appointments[i] = a.copyWith(
+            clientName: client.name,
+            clientPhone: client.phone,
+            clientEmail: client.email,
+          );
+        }
+      }
       notifyListeners();
     }
   }
@@ -610,7 +671,9 @@ class SpaDataService extends ChangeNotifier {
   void toggleServiceStatus(String id) {
     final index = _services.indexWhere((s) => s.id == id);
     if (index != -1) {
-      _services[index] = _services[index].copyWith(isActive: !_services[index].isActive);
+      _services[index] = _services[index].copyWith(
+        isActive: !_services[index].isActive,
+      );
       notifyListeners();
     }
   }
@@ -625,9 +688,102 @@ class SpaDataService extends ChangeNotifier {
   void updateWorker(WorkerModel worker) {
     final index = _workers.indexWhere((w) => w.id == worker.id);
     if (index != -1) {
+      final oldName = _workers[index].name;
       _workers[index] = worker;
+      // Citas y solicitudes se enlazan por nombre: se renombran también para
+      // que la especialista no pierda su agenda.
+      if (oldName != worker.name) {
+        for (var i = 0; i < _appointments.length; i++) {
+          if (_appointments[i].workerName == oldName) {
+            _appointments[i] = _appointments[i].copyWith(
+              workerName: worker.name,
+            );
+          }
+        }
+        for (var i = 0; i < _scheduleRequests.length; i++) {
+          if (_scheduleRequests[i].workerName == oldName) {
+            _scheduleRequests[i] = _scheduleRequests[i].copyWith(
+              workerName: worker.name,
+            );
+          }
+        }
+      }
       notifyListeners();
     }
+  }
+
+  // --- DISPONIBILIDAD ---
+
+  /// Convierte "09:30" en minutos desde medianoche (null si no es válido).
+  static int? parseMinutes(String hhmm) {
+    final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*$').firstMatch(hhmm);
+    if (m == null) return null;
+    final h = int.parse(m.group(1)!);
+    final min = int.parse(m.group(2)!);
+    if (h > 23 || min > 59) return null;
+    return h * 60 + min;
+  }
+
+  /// Lee una franja como "14:00 a 17:00" o "14:00 - 18:00 (Tarde)".
+  /// Devuelve (inicio, fin) en minutos, o null si no se entiende.
+  static (int, int)? parseTimeRange(String slot) {
+    final m = RegExp(
+      r'(\d{1,2}:\d{2})\s*(?:-|a|–|hasta)\s*(\d{1,2}:\d{2})',
+    ).firstMatch(slot);
+    if (m == null) return null;
+    final start = parseMinutes(m.group(1)!);
+    final end = parseMinutes(m.group(2)!);
+    if (start == null || end == null || end <= start) return null;
+    return (start, end);
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Primera cita activa que se superpone con el horario indicado, ya sea de
+  /// la misma especialista o en la misma cabina. Null si está libre.
+  AppointmentModel? findScheduleConflict({
+    required DateTime date,
+    required String time,
+    required int durationMinutes,
+    required String workerName,
+    String? cabin,
+    String? ignoreId,
+  }) {
+    final start = parseMinutes(time);
+    if (start == null) return null;
+    final end = start + durationMinutes;
+    for (final a in _appointments) {
+      if (a.id == ignoreId || a.status == 'Cancelada') continue;
+      if (!_sameDay(a.date, date)) continue;
+      if (a.workerName != workerName &&
+          (cabin == null || a.cabinNumber != cabin)) {
+        continue;
+      }
+      final aStart = parseMinutes(a.time);
+      if (aStart == null) continue;
+      final aEnd = aStart + a.durationMinutes;
+      if (start < aEnd && aStart < end) return a;
+    }
+    return null;
+  }
+
+  /// Citas de una especialista que caen dentro de una franja de permiso.
+  /// Si la franja no se entiende, se considera el día completo.
+  List<AppointmentModel> appointmentsInSlot({
+    required String workerName,
+    required DateTime date,
+    required String timeSlot,
+  }) {
+    final range = parseTimeRange(timeSlot);
+    return _appointments.where((a) {
+      if (a.workerName != workerName || a.status == 'Cancelada') return false;
+      if (!_sameDay(a.date, date)) return false;
+      if (range == null) return true;
+      final aStart = parseMinutes(a.time);
+      if (aStart == null) return true;
+      return aStart < range.$2 && range.$1 < aStart + a.durationMinutes;
+    }).toList()..sort((a, b) => a.time.compareTo(b.time));
   }
 
   // --- MÉTODOS DE NEGOCIO PARA SOLICITUDES DE HORARIO ---
@@ -637,23 +793,29 @@ class SpaDataService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void approveScheduleRequest(String requestId, {String? reassignedWorkerName}) {
+  void approveScheduleRequest(
+    String requestId, {
+    String? reassignedWorkerName,
+  }) {
     final index = _scheduleRequests.indexWhere((r) => r.id == requestId);
     if (index != -1) {
       final req = _scheduleRequests[index];
-      
+
       // Si existía conflicto y se asignó terapeuta sustituta, actualizar la cita correspondiente
-      if (req.hasConflict && req.conflictingAppointmentId != null && reassignedWorkerName != null) {
-        final aptIndex = _appointments.indexWhere((a) => a.id == req.conflictingAppointmentId);
-        if (aptIndex != -1) {
-          final reassignedWorker = _workers.firstWhere(
-            (w) => w.name == reassignedWorkerName,
-            orElse: () => _workers.first,
-          );
+      if (req.hasConflict &&
+          req.conflictingAppointmentId != null &&
+          reassignedWorkerName != null) {
+        final aptIndex = _appointments.indexWhere(
+          (a) => a.id == req.conflictingAppointmentId,
+        );
+        final matches = _workers.where((w) => w.name == reassignedWorkerName);
+        if (aptIndex != -1 && matches.isNotEmpty) {
+          final reassignedWorker = matches.first;
           _appointments[aptIndex] = _appointments[aptIndex].copyWith(
             workerName: reassignedWorker.name,
             workerAvatar: reassignedWorker.avatarUrl,
-            notes: '${_appointments[aptIndex].notes} [Reasignada por permiso médico de ${req.workerName}]',
+            notes:
+                '${_appointments[aptIndex].notes} [Reasignada por permiso médico de ${req.workerName}]',
           );
         }
       }
@@ -669,7 +831,9 @@ class SpaDataService extends ChangeNotifier {
   void rejectScheduleRequest(String requestId) {
     final index = _scheduleRequests.indexWhere((r) => r.id == requestId);
     if (index != -1) {
-      _scheduleRequests[index] = _scheduleRequests[index].copyWith(status: 'Rechazada');
+      _scheduleRequests[index] = _scheduleRequests[index].copyWith(
+        status: 'Rechazada',
+      );
       notifyListeners();
     }
   }
@@ -679,28 +843,51 @@ class SpaDataService extends ChangeNotifier {
   double get totalIncomeToday {
     final now = DateTime.now();
     return _appointments
-        .where((a) => a.date.year == now.year && a.date.month == now.month && a.date.day == now.day)
+        .where(
+          (a) =>
+              a.date.year == now.year &&
+              a.date.month == now.month &&
+              a.date.day == now.day,
+        )
         .fold(0.0, (sum, a) => sum + a.amountPaid);
   }
 
   double get totalExpectedToday {
     final now = DateTime.now();
     return _appointments
-        .where((a) => a.date.year == now.year && a.date.month == now.month && a.date.day == now.day)
+        .where(
+          (a) =>
+              a.date.year == now.year &&
+              a.date.month == now.month &&
+              a.date.day == now.day &&
+              a.status != 'Cancelada',
+        )
         .fold(0.0, (sum, a) => sum + a.totalAmount);
   }
 
   double get totalPendingBalanceToday {
     final now = DateTime.now();
     return _appointments
-        .where((a) => a.date.year == now.year && a.date.month == now.month && a.date.day == now.day)
+        .where(
+          (a) =>
+              a.date.year == now.year &&
+              a.date.month == now.month &&
+              a.date.day == now.day &&
+              a.status != 'Cancelada',
+        )
         .fold(0.0, (sum, a) => sum + a.balanceDue);
   }
 
   int get appointmentsCountToday {
     final now = DateTime.now();
     return _appointments
-        .where((a) => a.date.year == now.year && a.date.month == now.month && a.date.day == now.day)
+        .where(
+          (a) =>
+              a.date.year == now.year &&
+              a.date.month == now.month &&
+              a.date.day == now.day &&
+              a.status != 'Cancelada',
+        )
         .length;
   }
 }

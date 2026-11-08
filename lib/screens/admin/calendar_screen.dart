@@ -328,14 +328,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   _workerDropdown(allWorkers),
                 ],
               );
-              if (narrow) {
-                return Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [left, right],
-                );
-              }
-              return Row(children: [left, const Spacer(), right]);
+              // Wrap con spaceBetween: en una línea se ve igual que un Row, y
+              // si no cabe baja los filtros a la línea siguiente.
+              return Wrap(
+                alignment: narrow
+                    ? WrapAlignment.start
+                    : WrapAlignment.spaceBetween,
+                spacing: 10,
+                runSpacing: 10,
+                children: [left, right],
+              );
             },
           ),
         ],
@@ -1063,15 +1065,18 @@ class _WeeklyView extends StatelessWidget {
                             color: _P.rose,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            'ESPECIALISTA',
-                            style: _sans(
-                              9,
-                              weight: FontWeight.w700,
-                              spacing: 0.4,
+                          Expanded(
+                            child: Text(
+                              'ESPECIALISTA',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _sans(
+                                9,
+                                weight: FontWeight.w700,
+                                spacing: 0.4,
+                              ),
                             ),
                           ),
-                          const Spacer(),
                           Text(
                             'Semana (7d)',
                             style: _sans(8, color: _P.textSoft),

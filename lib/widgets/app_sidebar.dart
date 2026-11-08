@@ -194,13 +194,17 @@ class AppSidebar extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              Text(
-                'PORTAL DEL ESPECIALISTA',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFFE7A2AA),
-                  letterSpacing: 0.4,
+              Flexible(
+                child: Text(
+                  'PORTAL DEL ESPECIALISTA',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 8,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFFE7A2AA),
+                    letterSpacing: 0.4,
+                  ),
                 ),
               ),
               const SizedBox(width: 4),

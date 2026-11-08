@@ -954,7 +954,14 @@ class _StatusPill extends StatelessWidget {
               decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
             ),
           const SizedBox(width: 3),
-          Text(status, style: _sans(7.5, color: fg, weight: FontWeight.w600)),
+          Flexible(
+            child: Text(
+              status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _sans(7.5, color: fg, weight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );

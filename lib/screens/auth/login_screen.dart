@@ -239,7 +239,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         'USUARIO / CORREO LUNA SPA',
                         trailing: Text(
                           'requerido',
-                          style: _sans(size: 8.5, color: _LoginPalette.textSoft),
+                          style: _sans(
+                            size: 8.5,
+                            color: _LoginPalette.textSoft,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -284,14 +287,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       _fieldLabel(
                         'CONTRASEÑA DE ESTACIÓN',
                         trailing: InkWell(
-                          onTap: () => ScaffoldMessenger.of(context)
-                              .showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Contacta a la administración para restablecer tu clave.',
-                                  ),
-                                ),
+                          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Contacta a la administración para restablecer tu clave.',
                               ),
+                            ),
+                          ),
                           child: Text(
                             '¿Olvidaste tu clave?',
                             style: _sans(size: 8.5, color: _LoginPalette.rose),
@@ -379,7 +381,9 @@ class _LoginScreenState extends State<LoginScreen> {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
-            isAdmin ? Icons.admin_panel_settings_outlined : Icons.self_improvement,
+            isAdmin
+                ? Icons.admin_panel_settings_outlined
+                : Icons.self_improvement,
             size: 20,
             color: isAdmin ? _LoginPalette.slate : _LoginPalette.rose,
           ),
@@ -511,7 +515,9 @@ class _BrandHeader extends StatelessWidget {
     final now = DateTime.now();
     final rawDate = DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(now);
     final date = rawDate[0].toUpperCase() + rawDate.substring(1);
-    final shift = now.hour < 14 ? 'Turno Matutino Activo' : 'Turno Vespertino Activo';
+    final shift = now.hour < 14
+        ? 'Turno Matutino Activo'
+        : 'Turno Vespertino Activo';
 
     return Column(
       children: [
@@ -533,7 +539,11 @@ class _BrandHeader extends StatelessWidget {
               children: [
                 Text(
                   'Luna Spa',
-                  style: _serif(size: 20, weight: FontWeight.w700, color: Colors.black),
+                  style: _serif(
+                    size: 20,
+                    weight: FontWeight.w700,
+                    color: Colors.black,
+                  ),
                 ),
                 Text(
                   'SANCTUARY MANAGEMENT SYSTEM',
@@ -665,7 +675,11 @@ class _RoleSelection extends StatelessWidget {
           builder: (context, constraints) {
             if (constraints.maxWidth < 620) {
               return Column(
-                children: [adminCard, const SizedBox(height: 16), therapistCard],
+                children: [
+                  adminCard,
+                  const SizedBox(height: 16),
+                  therapistCard,
+                ],
               );
             }
             return IntrinsicHeight(
@@ -786,143 +800,149 @@ class _RoleCardState extends State<_RoleCard> {
                   fit: widget.expand ? FlexFit.tight : FlexFit.loose,
                   flex: widget.expand ? 1 : 0,
                   child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          AnimatedContainer(
-                            duration: duration,
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: _hover ? accent : softBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              isAdmin
-                                  ? Icons.admin_panel_settings_outlined
-                                  : Icons.self_improvement,
-                              size: 18,
-                              color: _hover ? Colors.white : accent,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: softBg,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              isAdmin ? 'Nivel Directivo' : 'Personal Asistencial',
-                              style: _sans(
-                                size: 8.5,
-                                weight: FontWeight.w600,
-                                color: accent,
+                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            AnimatedContainer(
+                              duration: duration,
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: _hover ? accent : softBg,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                isAdmin
+                                    ? Icons.admin_panel_settings_outlined
+                                    : Icons.self_improvement,
+                                size: 18,
+                                color: _hover ? Colors.white : accent,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      AnimatedDefaultTextStyle(
-                        duration: duration,
-                        style: _serif(
-                          size: 17,
-                          color: _hover
-                              ? _LoginPalette.rose
-                              : _LoginPalette.text,
-                        ),
-                        child: Text(
-                          isAdmin ? 'Administrador' : 'Empleado / Terapeuta',
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isAdmin
-                            ? 'Supervisa y gestiona la totalidad de citas, expedientes de clientes, balances financieros y asignaciones de personal del spa.'
-                            : 'Accede a tu agenda del día, control de atenciones en cabina, registro de insumos y gestión directa de tratamientos asignados.',
-                        style: _sans(size: 9.5, height: 1.55),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 5,
-                        children: [
-                          for (final (icon, label) in chips)
+                            const Spacer(),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                                horizontal: 8,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: chipBg,
-                                borderRadius: BorderRadius.circular(4),
+                                color: softBg,
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(icon, size: 9, color: accent),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    label,
-                                    style: _sans(
-                                      size: 8.5,
-                                      color: _LoginPalette.textSoft,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                isAdmin
+                                    ? 'Nivel Directivo'
+                                    : 'Personal Asistencial',
+                                style: _sans(
+                                  size: 8.5,
+                                  weight: FontWeight.w600,
+                                  color: accent,
+                                ),
                               ),
                             ),
-                        ],
-                      ),
-                      const SizedBox(height: 28),
-                      if (widget.expand) const Spacer(),
-                      AnimatedContainer(
-                        duration: duration,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: BorderRadius.circular(6),
-                          boxShadow: [
-                            if (!isAdmin || _hover)
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.30),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        AnimatedDefaultTextStyle(
+                          duration: duration,
+                          style: _serif(
+                            size: 17,
+                            color: _hover
+                                ? _LoginPalette.rose
+                                : _LoginPalette.text,
+                          ),
+                          child: Text(
+                            isAdmin ? 'Administrador' : 'Empleado / Terapeuta',
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isAdmin
+                              ? 'Supervisa y gestiona la totalidad de citas, expedientes de clientes, balances financieros y asignaciones de personal del spa.'
+                              : 'Accede a tu agenda del día, control de atenciones en cabina, registro de insumos y gestión directa de tratamientos asignados.',
+                          style: _sans(size: 9.5, height: 1.55),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 5,
+                          children: [
+                            for (final (icon, label) in chips)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: chipBg,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(icon, size: 9, color: accent),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      label,
+                                      style: _sans(
+                                        size: 8.5,
+                                        color: _LoginPalette.textSoft,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                           ],
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              isAdmin
-                                  ? 'Ingresar como Administrador'
-                                  : 'Ingresar como Terapeuta',
-                              style: _sans(
-                                size: 11,
-                                weight: FontWeight.w600,
+                        const SizedBox(height: 28),
+                        if (widget.expand) const Spacer(),
+                        AnimatedContainer(
+                          duration: duration,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            borderRadius: BorderRadius.circular(6),
+                            boxShadow: [
+                              if (!isAdmin || _hover)
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.30),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isAdmin
+                                      ? 'Ingresar como Administrador'
+                                      : 'Ingresar como Terapeuta',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _sans(
+                                    size: 11,
+                                    weight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Icon(
+                                Icons.arrow_forward,
+                                size: 13,
                                 color: Colors.white,
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.arrow_forward,
-                              size: 13,
-                              color: Colors.white,
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
                 ),
               ],
             ),
@@ -954,11 +974,7 @@ class _BackButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.arrow_back,
-                size: 11,
-                color: _LoginPalette.text,
-              ),
+              const Icon(Icons.arrow_back, size: 11, color: _LoginPalette.text),
               const SizedBox(width: 5),
               Text(
                 'Volver a selección de perfil',
@@ -1002,10 +1018,7 @@ class _QuickChip extends StatelessWidget {
             children: [
               Icon(icon, size: 10, color: _LoginPalette.textSoft),
               const SizedBox(width: 4),
-              Text(
-                label,
-                style: _sans(size: 8.5, color: _LoginPalette.text),
-              ),
+              Text(label, style: _sans(size: 8.5, color: _LoginPalette.text)),
             ],
           ),
         ),
@@ -1113,8 +1126,10 @@ class _StatusBar extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         runSpacing: 6,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          // Wrap: en ventanas angostas baja de línea en vez de desbordarse.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
             children: [
               Container(
                 width: 5,
@@ -1136,8 +1151,9 @@ class _StatusBar extends StatelessWidget {
               labeled('Terminal:', 'Sanctuary Estación Principal 01'),
             ],
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
             children: [
               const Icon(
                 Icons.verified_user,

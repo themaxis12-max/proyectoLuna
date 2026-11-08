@@ -27,19 +27,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
 
     // Compute metrics
-    final totalRevenue = spaData.appointments.fold(
-      0.0,
-      (sum, a) => sum + a.amountPaid,
-    );
-    final totalExpected = spaData.appointments.fold(
+    // Periodo elegido: [desde, hasta) en días completos.
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final (from, to) = switch (_selectedPeriod) {
+      'Esta Semana' => (
+        today.subtract(Duration(days: today.weekday - 1)),
+        today.add(Duration(days: 8 - today.weekday)),
+      ),
+      'Este Mes' => (
+        DateTime(today.year, today.month, 1),
+        DateTime(today.year, today.month + 1, 1),
+      ),
+      _ => (today, today.add(const Duration(days: 1))),
+    };
+    bool inPeriod(DateTime d) => !d.isBefore(from) && d.isBefore(to);
+
+    // Citas del periodo que siguen vigentes (las canceladas no se proyectan).
+    final periodAppointments = spaData.appointments
+        .where((a) => inPeriod(a.date) && a.status != 'Cancelada')
+        .toList();
+    // Ingresos = dinero efectivamente recibido en el periodo.
+    final periodPayments =
+        spaData.appointments
+            .expand((a) => a.payments)
+            .where((p) => inPeriod(p.date))
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+
+    final totalRevenue = periodPayments.fold(0.0, (sum, p) => sum + p.amount);
+    final totalExpected = periodAppointments.fold(
       0.0,
       (sum, a) => sum + a.totalAmount,
     );
-    final totalPending = spaData.appointments.fold(
+    final totalPending = periodAppointments.fold(
       0.0,
       (sum, a) => sum + a.balanceDue,
     );
-    final totalAdvance = spaData.appointments.fold(
+    final totalAdvance = periodAppointments.fold(
       0.0,
       (sum, a) => sum + a.advanceDepositRequired,
     );
@@ -306,9 +331,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       const Divider(height: 1),
 
                       // Rows
-                      ...spaData.appointments.expand((a) => a.payments).map((
-                        p,
-                      ) {
+                      if (periodPayments.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(
+                            child: Text(
+                              'Sin pagos registrados en este periodo.',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ...periodPayments.map((p) {
                         return Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 20,

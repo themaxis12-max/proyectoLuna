@@ -69,10 +69,10 @@ void main() {
         child: const MaterialApp(home: WorkerShell()),
       ),
     );
-    await tester.tap(find.text('Solicitar Horario').first);
+    await tester.tap(find.text('Solicitar horario fuera').first);
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text('Nueva Solicitud de Ausencia / Permiso'), findsOneWidget);
+    expect(find.text('Solicitar Horario Fuera'), findsOneWidget);
   });
 
   testWidgets('El administrador puede cambiar entre sus pestañas', (
@@ -102,14 +102,14 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     for (final tab in [
-      'Gestión de Citas',
-      'Calendario',
+      'Citas',
+      'Agenda',
       'Clientes',
-      'Servicios & Promos',
-      'Equipo & Horarios',
-      'Solicitudes Horarios',
-      'Reportes & Finanzas',
-      'Inicio Resumen',
+      'Servicios',
+      'Trabajadores',
+      'Solicitudes de horarios',
+      'Reportes',
+      'Inicio',
     ]) {
       await tester.tap(find.text(tab).first);
       await tester.pump();
@@ -150,20 +150,20 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     for (final tab in [
-      'Gestión de Citas',
-      'Calendario',
+      'Citas',
+      'Agenda',
       'Clientes',
-      'Servicios & Promos',
-      'Equipo & Horarios',
-      'Solicitudes Horarios',
-      'Reportes & Finanzas',
-      'Inicio Resumen',
+      'Servicios',
+      'Trabajadores',
+      'Solicitudes de horarios',
+      'Reportes',
+      'Inicio',
     ]) {
-      if (tab == 'Reportes & Finanzas') {
+      if (tab == 'Reportes') {
         await tester.drag(find.byType(ListView).first, const Offset(0, -250));
         await tester.pump();
       }
-      if (tab == 'Inicio Resumen') {
+      if (tab == 'Inicio') {
         await tester.drag(find.byType(ListView).first, const Offset(0, 250));
         await tester.pump();
       }
@@ -205,7 +205,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    for (final tab in ['Mi Agenda', 'Solicitar Horario', 'Inicio Operativo']) {
+    for (final tab in ['Agenda', 'Solicitar horario fuera', 'Inicio']) {
       await tester.tap(find.text(tab).first);
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'Error al abrir $tab');

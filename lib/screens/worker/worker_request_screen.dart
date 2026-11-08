@@ -84,19 +84,19 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     });
   }
 
+  /// Citas propias que caen dentro de la franja pedida (o todo el día si la
+  /// franja aún no se escribe).
   List<AppointmentModel> _conflicts(SpaDataService spaData, String worker) =>
-      spaData.appointments.where((a) {
-        return a.date.year == _date.year &&
-            a.date.month == _date.month &&
-            a.date.day == _date.day &&
-            a.workerName == worker &&
-            a.status != 'Cancelada';
-      }).toList();
+      spaData.appointmentsInSlot(
+        workerName: worker,
+        date: _date,
+        timeSlot: _slotController.text,
+      );
 
   void _snack(String message, {Color? color}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message), backgroundColor: color));
   }
 
   void _submit(SpaDataService spaData, AuthService auth) {
@@ -104,6 +104,12 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     final comment = _commentController.text.trim();
     if (slot.isEmpty) {
       _snack('Indica la franja horaria (ej. 14:00 a 17:00).');
+      return;
+    }
+    if (SpaDataService.parseTimeRange(slot) == null) {
+      _snack(
+        'La franja debe tener hora de inicio y término, ej. 14:00 a 17:00.',
+      );
       return;
     }
     if (comment.isEmpty) {
@@ -115,16 +121,22 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     final workerName = user?.name ?? 'Martín Vega';
     final conflicts = _conflicts(spaData, workerName);
     final conflict = conflicts.isEmpty ? null : conflicts.first;
+    // La ficha de trabajador local enlaza la solicitud (id, foto y cargo).
+    final worker = spaData.workers
+        .where((w) => w.name == workerName)
+        .firstOrNull;
 
     spaData.createScheduleRequest(
       ScheduleRequestModel(
         id: 'req-${DateTime.now().millisecondsSinceEpoch}',
-        workerId: user?.id ?? 'w-1',
+        workerId: worker?.id ?? user?.id ?? '',
         workerName: workerName,
         workerAvatar:
+            worker?.avatarUrl ??
             user?.avatarUrl ??
             'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120',
-        workerRole: user?.specialty ?? 'Terapeuta Holístico Senior',
+        workerRole:
+            worker?.roleName ?? user?.specialty ?? 'Especialista Luna Spa',
         requestDate: _date,
         timeSlot: slot,
         reasonCategory: _reason,
@@ -133,7 +145,9 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
         hasConflict: conflict != null,
         conflictingAppointmentId: conflict?.id,
         conflictingClientName: conflict?.clientName,
-        conflictingServiceName: conflict?.serviceName,
+        conflictingServiceName: conflict == null
+            ? null
+            : '${conflict.serviceName} (${conflict.time})',
       ),
     );
 
@@ -303,6 +317,8 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                     _label('Franja Horaria'),
                     TextField(
                       controller: _slotController,
+                      // Recalcula el aviso de choque con citas al escribir.
+                      onChanged: (_) => setState(() {}),
                       style: _sans(12),
                       decoration: _decoration(hint: 'Ej. 14:00 a 17:00'),
                     ),
@@ -318,7 +334,8 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
             maxLines: 3,
             style: _sans(12),
             decoration: _decoration(
-              hint: 'Detalla el requerimiento para la coordinación de recepción...',
+              hint:
+                  'Detalla el requerimiento para la coordinación de recepción...',
             ),
           ),
           if (conflict) ...[

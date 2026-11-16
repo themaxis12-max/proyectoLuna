@@ -43,20 +43,11 @@ class _AdminShellState extends State<AdminShell> {
     return Scaffold(
       body: Row(
         children: [
-          // El diseño usa una barra lateral de 256 px; en ventanas anchas se
-          // amplía la barra (construida a 220 px) hasta ese tamaño.
-          SizedBox(
-            width: MediaQuery.sizeOf(context).width >= 1240 ? 256 : 220,
-            child: DesignScale(
-              minLogicalWidth: 220,
-              maxFactor: 256 / 220,
-              child: AppSidebar(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: (index) {
-                  setState(() => _selectedIndex = index);
-                },
-              ),
-            ),
+          ScaledSidebar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (index) {
+              setState(() => _selectedIndex = index);
+            },
           ),
           Expanded(child: _selectedScreen()),
         ],

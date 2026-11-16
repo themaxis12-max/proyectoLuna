@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
@@ -52,9 +53,6 @@ TextStyle _sans(
   height: height,
 );
 
-String _capitalize(String s) =>
-    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigateTab;
 
@@ -81,12 +79,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final spaData = context.watch<SpaDataService>();
     final auth = context.watch<AuthService>();
-    final currency = NumberFormat(r'$#,##0', 'es');
-
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    bool isToday(DateTime d) =>
-        d.year == now.year && d.month == now.month && d.day == now.day;
+    bool isToday(DateTime d) => DateUtils.isSameDay(d, now);
 
     final todayAppointments =
         spaData.appointments.where((a) => isToday(a.date)).toList()
@@ -145,15 +140,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     pending: countStatus('Pendiente'),
                     inProgress: inProgress,
                     pendingRequests: pendingRequests.length,
+                    // Igual que Solicitudes: el conflicto se recalcula con
+                    // la agenda actual, no con el detectado al crearla.
                     conflicts: pendingRequests
-                        .where((r) => r.hasConflict)
+                        .where(spaData.hasLeaveConflict)
                         .length,
                   ),
                   const SizedBox(height: 16),
                   _buildTodayCard(
                     context,
                     spaData,
-                    currency,
                     todayAppointments,
                     filtered,
                   ),
@@ -297,7 +293,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildTodayCard(
     BuildContext context,
     SpaDataService spaData,
-    NumberFormat currency,
     List<AppointmentModel> today,
     List<AppointmentModel> filtered,
   ) {
@@ -429,7 +424,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           if (i > 0) const Divider(height: 1, color: _P.line),
                           _AppointmentRow(
                             apt: filtered[i],
-                            currency: currency,
                             onOpen: () =>
                                 AppointmentModals.showAppointmentDetail(
                                   context,
@@ -556,7 +550,7 @@ class _WelcomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = _capitalize(
+    final date = capFirst(
       DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(DateTime.now()),
     );
 
@@ -951,14 +945,12 @@ class _TableHeader extends StatelessWidget {
 class _AppointmentRow extends StatefulWidget {
   const _AppointmentRow({
     required this.apt,
-    required this.currency,
     required this.onOpen,
     required this.onAdvance,
     required this.onCancel,
   });
 
   final AppointmentModel apt;
-  final NumberFormat currency;
   final VoidCallback onOpen;
   final ValueChanged<String> onAdvance;
   final VoidCallback onCancel;
@@ -970,21 +962,9 @@ class _AppointmentRow extends StatefulWidget {
 class _AppointmentRowState extends State<_AppointmentRow> {
   bool _hover = false;
 
-  String _endTime(String start, int minutes) {
-    final parts = start.split(':');
-    final h = int.tryParse(parts.first) ?? 0;
-    final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-    final total = h * 60 + m + minutes;
-    final eh = (total ~/ 60) % 24;
-    final em = total % 60;
-    return '${eh.toString().padLeft(2, '0')}:${em.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final apt = widget.apt;
-    final money = widget.currency.format;
-
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -1000,7 +980,7 @@ class _AppointmentRowState extends State<_AppointmentRow> {
               SizedBox(
                 width: _colHora,
                 child: Text(
-                  '${apt.time} -\n${_endTime(apt.time, apt.durationMinutes)}',
+                  '${apt.time} -\n${addMinutes(apt.time, apt.durationMinutes)}',
                   style: _sans(
                     12,
                     color: _P.text,
@@ -1067,7 +1047,7 @@ class _AppointmentRowState extends State<_AppointmentRow> {
                   child: _StatusPill(status: apt.status),
                 ),
               ),
-              Expanded(flex: 2, child: _paymentCell(apt, money)),
+              Expanded(flex: 2, child: _paymentCell(apt)),
               SizedBox(width: _colAcciones, child: _actions(apt)),
             ],
           ),
@@ -1076,22 +1056,22 @@ class _AppointmentRowState extends State<_AppointmentRow> {
     );
   }
 
-  Widget _paymentCell(AppointmentModel apt, String Function(num) money) {
+  Widget _paymentCell(AppointmentModel apt) {
     late final IconData icon;
     late final Color color;
     late final String text;
     if (apt.balanceDue <= 0) {
       icon = Icons.monetization_on_outlined;
       color = _P.textSoft;
-      text = 'Liquidado (${money(apt.totalAmount)})';
+      text = 'Liquidado (${money.format(apt.totalAmount)})';
     } else if (apt.amountPaid > 0) {
       icon = Icons.pie_chart_outline;
       color = _P.textSoft;
-      text = 'Anticipo (${money(apt.amountPaid)}/${money(apt.totalAmount)})';
+      text = 'Anticipo (${money.format(apt.amountPaid)}/${money.format(apt.totalAmount)})';
     } else {
       icon = Icons.remove_circle_outline;
       color = _P.red;
-      text = 'Pendiente (${money(apt.totalAmount)})';
+      text = 'Pendiente (${money.format(apt.totalAmount)})';
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1168,40 +1148,17 @@ void _advanceAppointment(
   AppointmentModel apt,
   String status,
 ) {
-  final messenger = ScaffoldMessenger.of(context);
-  if (status == 'Confirmada' && apt.amountPaid < apt.advanceDepositRequired) {
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Para confirmar la cita registra primero el anticipo del 30 %.',
-        ),
-      ),
-    );
+  final reason = spaData.changeStatus(apt.id, status);
+  if (reason == null) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(reason),
+      backgroundColor: status == 'Finalizada' ? AppColors.error : null,
+    ),
+  );
+  // Falta el anticipo o queda saldo: se abre el cobro para regularizarlo.
+  if (status == 'Confirmada' || status == 'Finalizada') {
     AppointmentModals.showPaymentDialog(context, spaData, apt);
-    return;
-  }
-  // Regla del diseño aprobado: no se finaliza con saldo pendiente; se abre
-  // el cobro para liquidarlo primero.
-  if (status == 'Finalizada' && apt.balanceDue > 0) {
-    final currency = NumberFormat(r'$#,##0', 'es');
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'No se puede finalizar una cita con saldo pendiente '
-          '(${currency.format(apt.balanceDue)}). Liquida el total primero.',
-        ),
-        backgroundColor: AppColors.error,
-      ),
-    );
-    AppointmentModals.showPaymentDialog(context, spaData, apt);
-    return;
-  }
-  if (status == 'En curso') {
-    spaData.startAppointment(apt.id);
-  } else if (status == 'Finalizada') {
-    spaData.finishAppointment(apt.id);
-  } else {
-    spaData.updateAppointment(apt.copyWith(status: status));
   }
 }
 
@@ -1322,7 +1279,7 @@ class _UpcomingCardState extends State<_UpcomingCard> {
     final day = DateTime(date.year, date.month, date.day);
     final diff = day.difference(today).inDays;
     if (diff == 1) return 'Mañana';
-    if (diff < 7) return _capitalize(DateFormat('EEEE', 'es_ES').format(date));
+    if (diff < 7) return capFirst(DateFormat('EEEE', 'es_ES').format(date));
     return DateFormat('d MMM', 'es_ES').format(date);
   }
 

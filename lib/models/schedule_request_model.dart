@@ -45,7 +45,14 @@ class ScheduleRequestModel {
   DateTime get lastDay => _day(endDate ?? requestDate);
 
   /// Cantidad de días que abarca el permiso.
-  int get dayCount => lastDay.difference(_day(requestDate)).inDays + 1;
+  /// Se cuenta en UTC para que un día de 23 h (cambio de horario) no reste uno.
+  int get dayCount =>
+      DateTime.utc(lastDay.year, lastDay.month, lastDay.day)
+          .difference(
+            DateTime.utc(requestDate.year, requestDate.month, requestDate.day),
+          )
+          .inDays +
+      1;
 
   /// Indica si el permiso incluye el día indicado.
   bool coversDay(DateTime d) {

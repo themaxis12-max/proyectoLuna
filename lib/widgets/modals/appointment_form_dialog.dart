@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../models/service_model.dart';
@@ -33,7 +34,6 @@ const _high = Color(0xFFDCEAFB);
 const _primary = Color(0xFF8B4850);
 const _text = Color(0xFF0F1D29);
 const _textVariant = Color(0xFF534344);
-const _cabins = ['Cabina 1', 'Cabina 2', 'Cabina 3 - Suite'];
 
 TextStyle _sans(
   double size, {
@@ -46,8 +46,6 @@ TextStyle _sans(
   fontWeight: weight,
   letterSpacing: spacing,
 );
-
-final _money = NumberFormat(r'$#,##0', 'es');
 
 class _AppointmentFormDialog extends StatefulWidget {
   const _AppointmentFormDialog({
@@ -84,7 +82,11 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
   bool get _isEdit => widget.editing != null;
 
-  List<ServiceModel> get _services {
+  // Se calcula una sola vez: el servicio sustituto de abajo debe ser la misma
+  // instancia en cada build para que el desplegable lo reconozca como valor.
+  late final List<ServiceModel> _services = _buildServices();
+
+  List<ServiceModel> _buildServices() {
     final list = widget.spa.services.where((s) => s.isActive).toList();
     final e = widget.editing;
     // Al editar se conserva el servicio de la cita aunque ya no esté activo.
@@ -162,19 +164,15 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   double get _price => _service?.price ?? 0;
 
   /// "19.500" se lee como 19500.
-  double get _depositValue =>
-      double.tryParse(_deposit.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  double get _depositValue => parseMoney(_deposit.text);
 
   void _resetDeposit() =>
-      _deposit.text = (_price * 0.30).round().toString();
+      _deposit.text = AppointmentModel.depositFor(_price).toString();
 
-  String get _timeText =>
-      '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
+  String get _timeText => hmOf(_time);
 
-  String get _endText {
-    final end = _time.hour * 60 + _time.minute + (_service?.durationMinutes ?? 0);
-    return '${((end ~/ 60) % 24).toString().padLeft(2, '0')}:${(end % 60).toString().padLeft(2, '0')}';
-  }
+  String get _endText =>
+      addMinutes(_timeText, _service?.durationMinutes ?? 0);
 
   void _error(String message) => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(message), backgroundColor: const Color(0xFFBA1A1A)),
@@ -246,60 +244,37 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       );
       return;
     }
+    // Como en el diseño, el anticipo del 30 % es solo sugerido: la
+    // administradora puede confirmar con el monto acordado, incluso $0.
 
-    // Horario: solo se valida si la cita queda vigente y cambió de bloque.
+    // Horario: solo se valida si la cita queda vigente y cambió de bloque
+    // (reactivar una cita cancelada cuenta como bloque nuevo: su horario
+    // pudo ocuparse mientras estaba cancelada).
     final scheduleChanged =
         e == null ||
+        e.status == 'Cancelada' ||
         e.time != _timeText ||
-        e.date.year != _date.year ||
-        e.date.month != _date.month ||
-        e.date.day != _date.day ||
+        !DateUtils.isSameDay(e.date, _date) ||
         e.workerName != worker.name ||
         e.durationMinutes != service.durationMinutes;
-    var cabin = e?.cabinNumber ?? _cabins.first;
+    var cabin = e?.cabinNumber ?? SpaDataService.cabins.first;
     final active = _status != 'Cancelada' && _status != 'Finalizada';
     if (active && scheduleChanged) {
-      final problem = spa.scheduleProblem(
-        date: _date,
-        time: _timeText,
-        durationMinutes: service.durationMinutes,
-        workerName: worker.name,
-      );
-      if (problem != null) {
-        _error(problem);
-        return;
-      }
-      final clash = spa.findScheduleConflict(
+      // El diseño no pide cabina: se asigna la primera libre en ese bloque
+      // (al editar se prefiere la que ya tenía).
+      final slot = spa.checkSlot(
         date: _date,
         time: _timeText,
         durationMinutes: service.durationMinutes,
         workerName: worker.name,
         ignoreId: e?.id,
+        preferredCabin: e?.cabinNumber,
       );
-      if (clash != null) {
-        _error(
-          '${worker.name} ya tiene una cita a las ${clash.time} (${clash.clientName}). Elige otro horario.',
-        );
+      if (slot.error != null) {
+        _error(slot.error!);
         return;
       }
-      // El diseño no pide cabina: se asigna la primera libre en ese bloque.
-      final free = [if (e != null) e.cabinNumber, ..._cabins].where(
-        (c) =>
-            spa.findScheduleConflict(
-              date: _date,
-              time: _timeText,
-              durationMinutes: service.durationMinutes,
-              workerName: '',
-              cabin: c,
-              ignoreId: e?.id,
-            ) ==
-            null,
-      );
-      if (free.isEmpty) {
-        _error('No hay cabinas disponibles en ese horario. Elige otro.');
-        return;
-      }
-      cabin = free.first;
+      cabin = slot.cabin!;
     }
 
     if (created != null) spa.addClient(created);
@@ -707,7 +682,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                             for (final s in services)
                               (
                                 s,
-                                '${s.name} (${s.durationMinutes} min) — ${_money.format(s.price)}',
+                                '${s.name} (${s.durationMinutes} min) — ${money.format(s.price)}',
                               ),
                           ],
                           onChanged: (v) => setState(() {
@@ -839,7 +814,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                             _moneyBox(
                               'Precio total servicio',
                               Text(
-                                _money.format(_price),
+                                money.format(_price),
                                 style: _sans(
                                   16,
                                   color: _text,
@@ -851,7 +826,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               _moneyBox(
                                 'Abonado a la fecha',
                                 Text(
-                                  _money.format(paid),
+                                  money.format(paid),
                                   style: _sans(
                                     16,
                                     color: const Color(0xFF55603C),
@@ -899,7 +874,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                             _moneyBox(
                               'Saldo Pendiente',
                               Text(
-                                _money.format(balance),
+                                money.format(balance),
                                 style: _sans(
                                   16,
                                   color: _primary,
@@ -1069,33 +1044,13 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
     final now = DateTime.now();
     _date = DateTime(now.year, now.month, now.day + 1);
     _service = widget.spa.services.where((s) => s.isActive).firstOrNull;
-    _workerName = _options.firstOrNull?.$1.name;
+    _workerName = _options.firstOrNull?.name;
   }
 
-  String get _timeText =>
-      '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
+  String get _timeText => hmOf(_time);
 
-  /// Cabina libre en el bloque elegido (null si están todas ocupadas).
-  String? get _freeCabin {
-    final s = _service;
-    if (s == null) return null;
-    return _cabins
-        .where(
-          (c) =>
-              widget.spa.findScheduleConflict(
-                date: _date,
-                time: _timeText,
-                durationMinutes: s.durationMinutes,
-                workerName: '',
-                cabin: c,
-              ) ==
-              null,
-        )
-        .firstOrNull;
-  }
-
-  /// Especialistas activos autorizados para el servicio, con su cabina.
-  List<(WorkerModel, String)> get _options {
+  /// Especialistas activos autorizados para el servicio.
+  List<WorkerModel> get _options {
     final s = _service;
     final active = widget.spa.workers.where((w) => w.status == 'Activo');
     final authorized = s == null
@@ -1107,9 +1062,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                     w.specialties.contains(s.category),
               )
               .toList();
-    final list = authorized.isEmpty ? active.toList() : authorized;
-    final cabin = _freeCabin ?? _cabins.first;
-    return [for (final w in list) (w, cabin)];
+    return authorized.isEmpty ? active.toList() : authorized;
   }
 
   void _confirm() {
@@ -1125,33 +1078,17 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
       fail('Selecciona el servicio y el especialista.');
       return;
     }
-    final problem = spa.scheduleProblem(
+    final slot = spa.checkSlot(
       date: _date,
       time: _timeText,
       durationMinutes: s.durationMinutes,
       workerName: worker.name,
     );
-    if (problem != null) {
-      fail(problem);
+    if (slot.error != null) {
+      fail(slot.error!);
       return;
     }
-    final clash = spa.findScheduleConflict(
-      date: _date,
-      time: _timeText,
-      durationMinutes: s.durationMinutes,
-      workerName: worker.name,
-    );
-    if (clash != null) {
-      fail(
-        '${worker.name} ya tiene una cita a las ${clash.time} (${clash.clientName}). Elige otro horario.',
-      );
-      return;
-    }
-    final cabin = _freeCabin;
-    if (cabin == null) {
-      fail('No hay cabinas disponibles en ese horario. Elige otro.');
-      return;
-    }
+    final cabin = slot.cabin!;
     spa.addAppointment(
       AppointmentModel(
         id: 'apt-${DateTime.now().millisecondsSinceEpoch}',
@@ -1167,7 +1104,8 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
         workerAvatar: worker.avatarUrl,
         date: DateTime(_date.year, _date.month, _date.day),
         time: _timeText,
-        status: 'Confirmada',
+        // Sin pago registrado queda Pendiente (regla del diseño).
+        status: 'Pendiente',
         amountPaid: 0,
         cabinNumber: cabin,
         notes: '',
@@ -1236,16 +1174,22 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
     final c = widget.client;
     final services = widget.spa.services.where((s) => s.isActive).toList();
     final options = _options;
-    if (!options.any((o) => o.$1.name == _workerName)) {
-      _workerName = options.firstOrNull?.$1.name;
+    if (!options.any((o) => o.name == _workerName)) {
+      _workerName = options.firstOrNull?.name;
     }
-    final initials = c.name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .take(2)
-        .map((p) => p[0].toUpperCase())
-        .join();
+    final clientInitials = initials(c.name);
+    // Cabina que se muestra junto a cada especialista: la primera libre en
+    // el bloque elegido (se calcula una sola vez por build).
+    final s = _service;
+    final cabin =
+        (s == null
+            ? null
+            : widget.spa.freeCabin(
+                date: _date,
+                time: _timeText,
+                durationMinutes: s.durationMinutes,
+              )) ??
+        SpaDataService.cabins.first;
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -1318,7 +1262,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                             radius: 20,
                             backgroundColor: const Color(0xFFFDCED9),
                             child: Text(
-                              initials,
+                              clientInitials,
                               style: _sans(
                                 13,
                                 color: const Color(0xFF79555F),
@@ -1365,7 +1309,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                           DropdownMenuItem(
                             value: s,
                             child: Text(
-                              '${s.name} (${s.durationMinutes} min) - ${_money.format(s.price)}',
+                              '${s.name} (${s.durationMinutes} min) - ${money.format(s.price)}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -1436,11 +1380,11 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                       decoration: _deco,
                       style: _sans(13, color: _text),
                       items: [
-                        for (final o in options)
+                        for (final w in options)
                           DropdownMenuItem(
-                            value: o.$1.name,
+                            value: w.name,
                             child: Text(
-                              '${o.$2} - ${o.$1.name}',
+                              '$cabin - ${w.name}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

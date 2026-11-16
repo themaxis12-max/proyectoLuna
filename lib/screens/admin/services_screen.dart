@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/promotion_model.dart';
 import '../../models/service_model.dart';
 import '../../services/spa_data_service.dart';
@@ -57,12 +58,6 @@ TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
 
 TextStyle _caption({Color color = _P.textVariant}) =>
     _sans(10, color: color, weight: FontWeight.w600, spacing: 0.4);
-
-final _money = NumberFormat(r'$#,##0', 'es');
-
-/// "45.000" se lee como 45000.
-double _parseMoney(String t) =>
-    double.tryParse(t.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
 class ServicesScreen extends StatefulWidget {
   const ServicesScreen({super.key});
@@ -489,7 +484,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         _button('Guardar servicio', () {
                           final n = name.text.trim();
                           final d = int.tryParse(duration.text.trim()) ?? 0;
-                          final p = _parseMoney(price.text);
+                          final p = parseMoney(price.text);
                           if (n.isEmpty || d <= 0 || p <= 0) {
                             setModal(
                               () => error =
@@ -552,7 +547,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      name.dispose();
+      duration.dispose();
+      price.dispose();
+    });
   }
 
   // ---- Promoción: alta/edición y detalle -----------------------------------
@@ -579,7 +578,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
         .fold(0.0, (sum, s) => sum + s.price);
     double finalPrice() {
       final n = normal();
-      final v = _parseMoney(discount.text);
+      final v = parseMoney(discount.text);
       final off = percentMode ? n * v.clamp(0, 100) / 100 : v;
       return (n - off).clamp(0, n).toDouble();
     }
@@ -762,7 +761,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                           ? selected.remove(s.name)
                                           : selected.add(s.name),
                                     ),
-                                    trailing: _money.format(s.price),
+                                    trailing: money.format(s.price),
                                   ),
                               ],
                             ),
@@ -787,7 +786,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                         style: _caption(),
                                       ),
                                       Text(
-                                        _money.format(n),
+                                        money.format(n),
                                         style: _sans(
                                           16,
                                           color: _P.text,
@@ -836,7 +835,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                         style: _caption(),
                                       ),
                                       Text(
-                                        _money.format(f),
+                                        money.format(f),
                                         style: _sans(
                                           16,
                                           color: _P.primary,
@@ -844,7 +843,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                         ),
                                       ),
                                       Text(
-                                        'Ahorro: ${_money.format(n - f)} ($pct%)',
+                                        'Ahorro: ${money.format(n - f)} ($pct%)',
                                         style: _caption(color: _P.tertiary),
                                       ),
                                     ],
@@ -967,7 +966,12 @@ class _ServicesScreenState extends State<ServicesScreen> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      name.dispose();
+      desc.dispose();
+      conditions.dispose();
+      discount.dispose();
+    });
   }
 
   void _openPromoDetail(PromotionModel p) {
@@ -1303,7 +1307,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   Expanded(
                     flex: 3,
                     child: Text(
-                      _money.format(s.price),
+                      money.format(s.price),
                       style: _sans(
                         13,
                         color: s.isActive ? _P.primary : _P.textVariant,
@@ -1388,17 +1392,17 @@ class _ServicesScreenState extends State<ServicesScreen> {
         spacing: 6,
         children: [
           Text(
-            _money.format(p.finalPrice),
+            money.format(p.finalPrice),
             style: _sans(15, color: _P.primary, weight: FontWeight.w700),
           ),
           Text(
-            _money.format(p.normalPrice),
+            money.format(p.normalPrice),
             style: _sans(11, decoration: TextDecoration.lineThrough),
           ),
         ],
       ),
       Text(
-        'Ahorro: ${_money.format(p.savings)} (-${p.savingsPercent}%)',
+        'Ahorro: ${money.format(p.savings)} (-${p.savingsPercent}%)',
         style: _caption(color: _P.tertiary),
       ),
     ],
@@ -1567,6 +1571,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           p.status == 'Activa' ? 'Pausar' : 'Activar',
                           () {
                             final next = spa.togglePromotionStatus(p.id);
+                            if (next == null) {
+                              _toast(
+                                'Promoción finalizada',
+                                'Edita las fechas de "${p.name}" para volver a activarla.',
+                              );
+                              return;
+                            }
                             _toast(
                               'Estado actualizado',
                               next == 'Pausada'

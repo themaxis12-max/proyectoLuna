@@ -65,7 +65,7 @@ void main() {
           notes: '',
         );
 
-        expect(apt.advanceDepositRequired, 13500);
+        expect(apt.depositRequired, 13500);
         expect(apt.balanceDue, 45000);
         expect(apt.paymentStatus, 'Pendiente');
       },
@@ -81,7 +81,7 @@ void main() {
           (a) => a.clientName == 'Sofía Morales',
         );
         expect(apt.totalAmount, 75000);
-        expect(apt.advanceDepositRequired, 22500);
+        expect(apt.depositRequired, 22500);
         expect(apt.amountPaid, 22500);
         expect(apt.paymentStatus, 'Anticipo 30%');
         expect(apt.balanceDue, 52500);

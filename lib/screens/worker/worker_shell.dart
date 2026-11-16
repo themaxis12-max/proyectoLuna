@@ -18,17 +18,9 @@ class _WorkerShellState extends State<WorkerShell> {
   Widget _selectedScreen() => switch (_selectedIndex) {
     // El Inicio se construyó a menor escala que el diseño: se amplía cuando
     // la ventana lo permite.
-    0 => DesignScale(
-      child: WorkerHomeScreen(
-        onNavigateTab: (index) => setState(() => _selectedIndex = index),
-      ),
-    ),
-    1 => WorkerAgendaScreen(
-      onNavigateTab: (index) => setState(() => _selectedIndex = index),
-    ),
-    2 => WorkerRequestScreen(
-      onNavigateTab: (index) => setState(() => _selectedIndex = index),
-    ),
+    0 => const DesignScale(child: WorkerHomeScreen()),
+    1 => const WorkerAgendaScreen(),
+    2 => const WorkerRequestScreen(),
     _ => const SizedBox.shrink(),
   };
 
@@ -37,20 +29,11 @@ class _WorkerShellState extends State<WorkerShell> {
     return Scaffold(
       body: Row(
         children: [
-          // Barra lateral de 256 px como en el diseño cuando la ventana es
-          // ancha (la barra se construyó a 220 px).
-          SizedBox(
-            width: MediaQuery.sizeOf(context).width >= 1240 ? 256 : 220,
-            child: DesignScale(
-              minLogicalWidth: 220,
-              maxFactor: 256 / 220,
-              child: AppSidebar(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: (index) {
-                  setState(() => _selectedIndex = index);
-                },
-              ),
-            ),
+          ScaledSidebar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (index) {
+              setState(() => _selectedIndex = index);
+            },
           ),
           Expanded(child: _selectedScreen()),
         ],

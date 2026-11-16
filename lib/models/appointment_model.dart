@@ -47,13 +47,22 @@ class AppointmentModel {
     this.finishedAt,
   });
 
-  double get advanceDepositRequired => totalAmount * 0.30;
+  /// Anticipo obligatorio (30 % del total, redondeado al peso). Única fuente
+  /// de la regla: también la usa el formulario con valores aún sin guardar.
+  static int depositFor(double total) => (total * 0.30).round();
+
+  /// Indica si lo pagado cubre el anticipo obligatorio de ese total.
+  static bool meetsDepositFor(double paid, double total) =>
+      paid >= depositFor(total);
+
+  int get depositRequired => depositFor(totalAmount);
+  bool get meetsDeposit => meetsDepositFor(amountPaid, totalAmount);
   double get balanceDue => (totalAmount - amountPaid).clamp(0, totalAmount);
 
   String get paymentStatus {
     if (balanceDue <= 0) {
       return 'Pagado';
-    } else if (amountPaid >= advanceDepositRequired) {
+    } else if (meetsDeposit) {
       return 'Anticipo 30%';
     } else {
       return 'Pendiente';

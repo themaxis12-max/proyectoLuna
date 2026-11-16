@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../services/spa_data_service.dart';
@@ -84,26 +85,8 @@ TextStyle _sans(
 TextStyle _caption({Color color = _textVariant}) =>
     _sans(10, color: color, weight: FontWeight.w600, spacing: 0.4);
 
-final _money = NumberFormat(r'$#,##0', 'es');
-
-String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 String _dateLabel(DateTime d) =>
-    '${d.day} ${_cap(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''))} ${d.year}';
-
-String _hm(int minutes) =>
-    '${((minutes ~/ 60) % 24).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
-
-String _block(String start, int duration) =>
-    '$start - ${_hm((SpaDataService.parseMinutes(start) ?? 0) + duration)}';
-
-String _initials(String name) => name
-    .trim()
-    .split(RegExp(r'\s+'))
-    .where((p) => p.isNotEmpty)
-    .take(2)
-    .map((p) => p[0].toUpperCase())
-    .join();
+    '${d.day} ${capFirst(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''))} ${d.year}';
 
 InputDecoration _deco(String? hint) => InputDecoration(
   hintText: hint,
@@ -430,8 +413,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     final apt = widget.apt;
     final messenger = ScaffoldMessenger.of(context);
     // En Chile se escribe "45.000": se dejan solo los dígitos.
-    final amount =
-        double.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final amount = parseMoney(_amount.text);
     if (amount <= 0) {
       messenger.showSnackBar(
         const SnackBar(content: Text('El monto debe ser superior a \$0')),
@@ -442,7 +424,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'El monto no puede superar el saldo pendiente de ${_money.format(apt.balanceDue)}',
+            'El monto no puede superar el saldo pendiente de ${money.format(apt.balanceDue)}',
           ),
         ),
       );
@@ -462,7 +444,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Pago de ${_money.format(amount)} recibido para ${apt.clientName}.',
+          'Pago de ${money.format(amount)} recibido para ${apt.clientName}.',
         ),
       ),
     );
@@ -493,7 +475,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             children: [
               Expanded(child: Text('Saldo pendiente:', style: _sans(13))),
               Text(
-                _money.format(apt.balanceDue),
+                money.format(apt.balanceDue),
                 style: _sans(16, color: _primary, weight: FontWeight.w700),
               ),
             ],
@@ -581,8 +563,6 @@ class _RescheduleDialog extends StatefulWidget {
 }
 
 class _RescheduleDialogState extends State<_RescheduleDialog> {
-  static const _cabins = ['Cabina 1', 'Cabina 2', 'Cabina 3 - Suite'];
-
   late DateTime _date;
   late TimeOfDay _time;
   late String _worker = widget.apt.workerName;
@@ -603,59 +583,26 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
     _time = TimeOfDay(hour: m ~/ 60, minute: m % 60);
   }
 
-  String get _timeText => _hm(_time.hour * 60 + _time.minute);
+  String get _timeText => hmOf(_time);
 
-  /// Cabina libre para el nuevo bloque (se prefiere la que ya tenía).
-  String? get _freeCabin {
-    final apt = widget.apt;
-    return [apt.cabinNumber, ..._cabins]
-        .where(
-          (c) =>
-              widget.spa.findScheduleConflict(
-                date: _date,
-                time: _timeText,
-                durationMinutes: apt.durationMinutes,
-                workerName: '',
-                cabin: c,
-                ignoreId: apt.id,
-              ) ==
-              null,
-        )
-        .firstOrNull;
-  }
-
-  /// Motivo por el que el nuevo bloque no sirve, o null si está disponible.
-  String? get _problem {
-    final apt = widget.apt;
-    final spa = widget.spa;
-    final problem = spa.scheduleProblem(
-      date: _date,
-      time: _timeText,
-      durationMinutes: apt.durationMinutes,
-      workerName: _worker,
-    );
-    if (problem != null) return problem;
-    final clash = spa.findScheduleConflict(
-      date: _date,
-      time: _timeText,
-      durationMinutes: apt.durationMinutes,
-      workerName: _worker,
-      ignoreId: apt.id,
-    );
-    if (clash != null) {
-      return '$_worker ya tiene la cita de ${clash.clientName} a las ${clash.time}.';
-    }
-    if (_freeCabin == null) return 'No hay cabinas disponibles en ese horario.';
-    return null;
-  }
+  /// Revisión del nuevo bloque: motivo del rechazo en `error`, o la cabina
+  /// libre en `cabin` (se prefiere la que ya tenía).
+  ({String? error, String? cabin}) get _slot => widget.spa.checkSlot(
+    date: _date,
+    time: _timeText,
+    durationMinutes: widget.apt.durationMinutes,
+    workerName: _worker,
+    ignoreId: widget.apt.id,
+    preferredCabin: widget.apt.cabinNumber,
+  );
 
   void _confirm() {
     final apt = widget.apt;
     final messenger = ScaffoldMessenger.of(context);
-    final problem = _problem;
-    if (problem != null) {
+    final slot = _slot;
+    if (slot.error != null) {
       messenger.showSnackBar(
-        SnackBar(content: Text(problem), backgroundColor: _red),
+        SnackBar(content: Text(slot.error!), backgroundColor: _red),
       );
       return;
     }
@@ -664,7 +611,7 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
       _date,
       _timeText,
       workerName: _worker,
-      cabin: _freeCabin,
+      cabin: slot.cabin,
     );
     Navigator.of(context).pop();
     messenger.showSnackBar(
@@ -702,7 +649,7 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
     final workers = widget.spa.workers
         .where((w) => w.status == 'Activo' || w.name == apt.workerName)
         .toList();
-    final problem = _problem;
+    final problem = _slot.error;
 
     return _Shell(
       icon: Icons.edit_calendar_outlined,
@@ -759,7 +706,7 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
               children: [
                 TextSpan(
                   text:
-                      '${_dateLabel(apt.date)}, ${_block(apt.time, apt.durationMinutes)}',
+                      '${_dateLabel(apt.date)}, ${timeRange(apt.time, apt.durationMinutes)}',
                   style: _sans(12),
                 ),
               ],
@@ -839,7 +786,7 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
                   children: [
                     Text('Nuevo bloque propuesto', style: _caption()),
                     Text(
-                      _block(_timeText, apt.durationMinutes),
+                      timeRange(_timeText, apt.durationMinutes),
                       style: _sans(15, color: _text, weight: FontWeight.w700),
                     ),
                   ],
@@ -968,12 +915,12 @@ class _CancelDialogState extends State<_CancelDialog> {
                 line('Servicio:', apt.serviceName),
                 line(
                   'Horario:',
-                  '${_dateLabel(apt.date)}, ${_block(apt.time, apt.durationMinutes)} (Esp: ${apt.workerName})',
+                  '${_dateLabel(apt.date)}, ${timeRange(apt.time, apt.durationMinutes)} (Esp: ${apt.workerName})',
                 ),
                 if (apt.amountPaid > 0)
                   line(
                     'Abonado:',
-                    '${_money.format(apt.amountPaid)} (la devolución se gestiona aparte)',
+                    '${money.format(apt.amountPaid)} (la devolución se gestiona aparte)',
                   ),
               ]),
               const SizedBox(height: 14),
@@ -1066,7 +1013,7 @@ class _DetailDialog extends StatelessWidget {
     );
     Widget value(String t) =>
         Text(t, style: _sans(13, color: _text, weight: FontWeight.w600));
-    Widget money(String label, double v, Color color, {bool strong = false}) =>
+    Widget moneyRow(String label, double v, Color color, {bool strong = false}) =>
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
@@ -1082,7 +1029,7 @@ class _DetailDialog extends StatelessWidget {
                 ),
               ),
               Text(
-                _money.format(v),
+                money.format(v),
                 style: _sans(
                   strong ? 15 : 13,
                   color: color,
@@ -1122,7 +1069,7 @@ class _DetailDialog extends StatelessWidget {
                   radius: 12,
                   backgroundColor: _primary,
                   child: Text(
-                    _initials(apt.workerName),
+                    initials(apt.workerName),
                     style: _sans(
                       9,
                       color: Colors.white,
@@ -1145,7 +1092,7 @@ class _DetailDialog extends StatelessWidget {
           block(
             'Fecha y Horario',
             value(
-              '${_dateLabel(apt.date)} • ${_block(apt.time, apt.durationMinutes)}',
+              '${_dateLabel(apt.date)} • ${timeRange(apt.time, apt.durationMinutes)}',
             ),
           ),
         ),
@@ -1168,10 +1115,10 @@ class _DetailDialog extends StatelessWidget {
           'Liquidación Financiera',
           Column(
             children: [
-              money('Precio Total Servicio:', apt.totalAmount, _text),
-              money('Total efectivamente pagado:', apt.amountPaid, _tertiary),
+              moneyRow('Precio Total Servicio:', apt.totalAmount, _text),
+              moneyRow('Total efectivamente pagado:', apt.amountPaid, _tertiary),
               const Divider(height: 12, color: _border),
-              money(
+              moneyRow(
                 'Saldo por Liquidar:',
                 apt.balanceDue,
                 _primary,
@@ -1189,7 +1136,7 @@ class _DetailDialog extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '+${_money.format(p.amount)}',
+                        '+${money.format(p.amount)}',
                         style: _caption(color: _tertiary),
                       ),
                     ],

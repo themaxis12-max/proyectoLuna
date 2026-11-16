@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/schedule_request_model.dart';
 import '../../models/worker_model.dart';
@@ -51,33 +52,9 @@ TextStyle _sans(
   letterSpacing: spacing,
 );
 
-String _cap(String s) => s
-    .split(' ')
-    .map(
-      (w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1),
-    )
-    .join(' ');
-
-String _endTime(String start, int minutes) {
-  final parts = start.split(':');
-  final h = int.tryParse(parts.first) ?? 0;
-  final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-  final total = h * 60 + m + minutes;
-  return '${((total ~/ 60) % 24).toString().padLeft(2, '0')}:'
-      '${(total % 60).toString().padLeft(2, '0')}';
-}
-
-String _initials(String name) => name
-    .split(' ')
-    .where((p) => p.isNotEmpty)
-    .take(2)
-    .map((p) => p[0].toUpperCase())
-    .join();
-
-DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
+// Formatos de fecha fijos: se crean una vez y no en cada celda.
+final _weekdayFormat = DateFormat('EEE', 'es_ES');
+final _monthFormat = DateFormat('MMM', 'es_ES');
 
 /// Colores del estado de una cita: (acento, fondo de la etiqueta).
 (Color, Color) _statusColors(String status) => switch (status) {
@@ -99,7 +76,7 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   _View _view = _View.weekly;
-  DateTime _date = _dayOnly(DateTime.now());
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
   String? _workerFilter; // null = todas
   String _query = '';
   final _searchController = TextEditingController();
@@ -138,17 +115,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
   String get _rangeLabel {
     switch (_view) {
       case _View.daily:
-        return _cap(
+        return capWords(
           DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(_date),
         );
       case _View.weekly:
         final start = _weekStart;
         final end = start.add(const Duration(days: 6));
         String fmt(DateTime d) =>
-            _cap(DateFormat('d MMM', 'es_ES').format(d)).replaceAll('.', '');
+            capWords(DateFormat('d MMM', 'es_ES').format(d)).replaceAll('.', '');
         return 'Semana ${fmt(start)} - ${fmt(end)} ${end.year}';
       case _View.monthly:
-        return _cap(DateFormat('MMMM y', 'es_ES').format(_date));
+        return capWords(DateFormat('MMMM y', 'es_ES').format(_date));
     }
   }
 
@@ -159,7 +136,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
-    if (picked != null) setState(() => _date = _dayOnly(picked));
+    if (picked != null) setState(() => _date = DateUtils.dateOnly(picked));
   }
 
   bool _matchesQuery(AppointmentModel a) {
@@ -313,7 +290,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   _NavGroup(
                     onPrev: () => _move(-1),
                     onToday: () =>
-                        setState(() => _date = _dayOnly(DateTime.now())),
+                        setState(() => _date = DateUtils.dateOnly(DateTime.now())),
                     onNext: () => _move(1),
                   ),
                   const SizedBox(width: 8),
@@ -573,7 +550,7 @@ class _Avatar extends StatelessWidget {
       radius: radius,
       backgroundColor: color,
       child: Text(
-        _initials(name),
+        initials(name),
         style: _sans(
           radius * 0.62,
           color: Colors.white,
@@ -669,7 +646,7 @@ class _AptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (accent, _) = _statusColors(apt.status);
-    final range = '${apt.time} - ${_endTime(apt.time, apt.durationMinutes)}';
+    final range = '${apt.time} - ${addMinutes(apt.time, apt.durationMinutes)}';
 
     final body = compact
         ? Column(
@@ -877,23 +854,53 @@ class _WeeklyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
-    final today = _dayOnly(DateTime.now());
+    final today = DateUtils.dateOnly(DateTime.now());
     final weekEnd = days.last;
 
-    List<AppointmentModel> aptsFor(WorkerModel w, DateTime d) => appointments
-        .where((a) => a.workerName == w.name && _sameDay(a.date, d))
-        .toList();
-    List<ScheduleRequestModel> blocksFor(WorkerModel w, DateTime d) => requests
-        .where((r) => r.workerName == w.name && r.coversDay(d))
-        .toList();
+    // Se agrupan citas y permisos por (especialista, día) en una sola pasada,
+    // en vez de recorrer todas las citas en cada celda.
+    final aptsByCell = <(String, int), List<AppointmentModel>>{};
+    final weekCount = <String, int>{};
+    for (final a in appointments) {
+      final day = DateUtils.dateOnly(a.date);
+      if (!day.isBefore(weekStart) && !day.isAfter(weekEnd)) {
+        weekCount[a.workerName] = (weekCount[a.workerName] ?? 0) + 1;
+      }
+      final i = days.indexWhere((d) => DateUtils.isSameDay(a.date, d));
+      if (i != -1) (aptsByCell[(a.workerName, i)] ??= []).add(a);
+    }
+    final blocksByCell = <(String, int), List<ScheduleRequestModel>>{};
+    for (final r in requests) {
+      for (var i = 0; i < days.length; i++) {
+        if (r.coversDay(days[i])) (blocksByCell[(r.workerName, i)] ??= []).add(r);
+      }
+    }
+    List<AppointmentModel> aptsFor(WorkerModel w, int i) =>
+        aptsByCell[(w.name, i)] ?? const [];
+    List<ScheduleRequestModel> blocksFor(WorkerModel w, int i) =>
+        blocksByCell[(w.name, i)] ?? const [];
+
+    // La fila crece cuando un día tiene varias citas, para que ninguna
+    // quede oculta dentro de la celda. Se calcula una vez por especialista.
+    final rowHeights = <String, double>{
+      for (final w in workers)
+        w.name: () {
+          var most = 0;
+          for (var i = 0; i < days.length; i++) {
+            final n = aptsFor(w, i).length + blocksFor(w, i).length;
+            if (n > most) most = n;
+          }
+          final needed = 16.0 + most * 80 + (most > 1 ? (most - 1) * 6 : 0);
+          return needed > _rowH ? needed : _rowH;
+        }(),
+    };
+    double rowHeight(WorkerModel w) => rowHeights[w.name] ?? _rowH;
 
     Widget dayHeader(DateTime d) {
-      final isToday = _sameDay(d, today);
-      final dow = _cap(
-        DateFormat('EEE', 'es_ES').format(d),
-      ).replaceAll('.', '');
+      final isToday = DateUtils.isSameDay(d, today);
+      final dow = capWords(_weekdayFormat.format(d)).replaceAll('.', '');
       final label =
-          '$dow  ${d.day} ${_cap(DateFormat('MMM', 'es_ES').format(d)).replaceAll('.', '')}';
+          '$dow  ${d.day} ${capWords(_monthFormat.format(d)).replaceAll('.', '')}';
       return Container(
         width: _dayCol,
         height: 40,
@@ -931,27 +938,8 @@ class _WeeklyView extends StatelessWidget {
       );
     }
 
-    // La fila crece cuando un día tiene varias citas, para que ninguna
-    // quede oculta dentro de la celda.
-    double rowHeight(WorkerModel w) {
-      var most = 0;
-      for (final d in days) {
-        final n = aptsFor(w, d).length + blocksFor(w, d).length;
-        if (n > most) most = n;
-      }
-      final needed = 16.0 + most * 80 + (most > 1 ? (most - 1) * 6 : 0);
-      return needed > _rowH ? needed : _rowH;
-    }
-
     Widget workerCell(WorkerModel w) {
-      final count = appointments
-          .where(
-            (a) =>
-                a.workerName == w.name &&
-                !_dayOnly(a.date).isBefore(weekStart) &&
-                !_dayOnly(a.date).isAfter(weekEnd),
-          )
-          .length;
+      final count = weekCount[w.name] ?? 0;
       return Container(
         width: _nameCol,
         height: rowHeight(w),
@@ -1011,10 +999,11 @@ class _WeeklyView extends StatelessWidget {
       );
     }
 
-    Widget dayCell(WorkerModel w, DateTime d) {
-      final apts = aptsFor(w, d);
-      final blocks = blocksFor(w, d);
-      final isToday = _sameDay(d, today);
+    Widget dayCell(WorkerModel w, int i) {
+      final d = days[i];
+      final apts = aptsFor(w, i);
+      final blocks = blocksFor(w, i);
+      final isToday = DateUtils.isSameDay(d, today);
       final items = <Widget>[
         for (final a in apts)
           _AptCard(apt: a, onTap: () => onOpen(a), compact: true),
@@ -1116,7 +1105,7 @@ class _WeeklyView extends StatelessWidget {
                   child: Row(
                     children: [
                       workerCell(w),
-                      for (final d in days) dayCell(w, d),
+                      for (var i = 0; i < days.length; i++) dayCell(w, i),
                     ],
                   ),
                 ),
@@ -1148,7 +1137,7 @@ class _DailyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dayApts = appointments.where((a) => _sameDay(a.date, date)).toList();
+    final dayApts = appointments.where((a) => DateUtils.isSameDay(a.date, date)).toList();
 
     Widget cell(Widget child, {double? width, bool first = false}) {
       final box = Container(
@@ -1295,16 +1284,21 @@ class _MonthlyView extends StatelessWidget {
     final daysInMonth = DateTime(selected.year, selected.month + 1, 0).day;
     final leading = first.weekday - 1;
     final totalCells = ((leading + daysInMonth) / 7).ceil() * 7;
-    final today = _dayOnly(DateTime.now());
-    final monthLabel = _cap(DateFormat('MMMM y', 'es_ES').format(selected));
+    final today = DateUtils.dateOnly(DateTime.now());
+    final monthLabel = capWords(DateFormat('MMMM y', 'es_ES').format(selected));
 
-    int countFor(DateTime d) =>
-        appointments.where((a) => _sameDay(a.date, d)).length;
+    // Citas por día contadas en una sola pasada.
+    final perDay = <DateTime, int>{};
+    for (final a in appointments) {
+      final day = DateUtils.dateOnly(a.date);
+      perDay[day] = (perDay[day] ?? 0) + 1;
+    }
+    int countFor(DateTime d) => perDay[d] ?? 0;
 
     final dayApts = appointments
-        .where((a) => _sameDay(a.date, selected))
+        .where((a) => DateUtils.isSameDay(a.date, selected))
         .toList();
-    final selectedLabel = _cap(
+    final selectedLabel = capWords(
       DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(selected),
     );
 
@@ -1400,7 +1394,7 @@ class _MonthlyView extends StatelessWidget {
                                       day: dayNum,
                                       count: countFor(d),
                                       isToday: d == today,
-                                      isSelected: _sameDay(d, selected),
+                                      isSelected: DateUtils.isSameDay(d, selected),
                                       onTap: () => onSelect(d),
                                     );
                                   },
@@ -1699,7 +1693,7 @@ class _MonthAptTile extends StatelessWidget {
                   children: [
                     Text(apt.time, style: _sans(11, weight: FontWeight.w700)),
                     Text(
-                      _endTime(apt.time, apt.durationMinutes),
+                      addMinutes(apt.time, apt.durationMinutes),
                       style: _sans(8.5, color: _P.textSoft),
                     ),
                   ],

@@ -1,4 +1,8 @@
+import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show DateUtils;
+import '../core/utils/format.dart';
 import '../models/appointment_model.dart';
 import '../models/client_model.dart';
 import '../models/service_model.dart';
@@ -47,41 +51,40 @@ class SpaDataService extends ChangeNotifier {
 
   List<PromotionModel> _promotions = [];
 
-  List<PromotionModel> _promoList() => _promotions;
-
-  List<PromotionModel> get promotions => List.unmodifiable(_promoList());
+  // Las listas se exponen como vistas de solo lectura (sin copiar): quien
+  // necesite ordenarlas debe hacer su propia copia.
+  List<PromotionModel> get promotions => UnmodifiableListView(_promotions);
 
   void savePromotion(PromotionModel promo) {
-    final list = _promoList();
-    final index = list.indexWhere((p) => p.id == promo.id);
+    final index = _promotions.indexWhere((p) => p.id == promo.id);
     if (index == -1) {
-      list.insert(0, promo);
+      _promotions.insert(0, promo);
     } else {
-      list[index] = promo;
+      _promotions[index] = promo;
     }
     notifyListeners();
   }
 
-  /// Altera el estado de la promoción y devuelve el nuevo estado.
+  /// Altera el estado de la promoción y devuelve el nuevo estado. Una
+  /// promoción finalizada no se reactiva desde aquí (devuelve null): hay que
+  /// editar sus fechas.
   String? togglePromotionStatus(String id) {
-    final list = _promoList();
-    final index = list.indexWhere((p) => p.id == id);
-    if (index == -1) return null;
-    final next = list[index].status == 'Activa' ? 'Pausada' : 'Activa';
-    list[index] = list[index].copyWith(status: next);
+    final index = _promotions.indexWhere((p) => p.id == id);
+    if (index == -1 || _promotions[index].status == 'Finalizada') return null;
+    final next = _promotions[index].status == 'Activa' ? 'Pausada' : 'Activa';
+    _promotions[index] = _promotions[index].copyWith(status: next);
     notifyListeners();
     return next;
   }
 
   void duplicatePromotion(String id) {
-    final list = _promoList();
-    final index = list.indexWhere((p) => p.id == id);
+    final index = _promotions.indexWhere((p) => p.id == id);
     if (index == -1) return;
-    list.insert(
+    _promotions.insert(
       index + 1,
-      list[index].copyWith(
+      _promotions[index].copyWith(
         id: 'promo-${DateTime.now().millisecondsSinceEpoch}',
-        name: '${list[index].name} (copia)',
+        name: '${_promotions[index].name} (copia)',
         status: 'Pausada',
       ),
     );
@@ -90,7 +93,7 @@ class SpaDataService extends ChangeNotifier {
 
   /// Pagos a personal, del más reciente al más antiguo.
   List<StaffPaymentModel> get staffPayments =>
-      List.unmodifiable(_staffPayments);
+      UnmodifiableListView(_staffPayments);
 
   void addStaffPayment({
     required String workerName,
@@ -113,12 +116,17 @@ class SpaDataService extends ChangeNotifier {
   }
 
   // Getters
-  List<AppointmentModel> get appointments => List.unmodifiable(_appointments);
-  List<ClientModel> get clients => List.unmodifiable(_clients);
-  List<ServiceModel> get services => List.unmodifiable(_services);
-  List<WorkerModel> get workers => List.unmodifiable(_workers);
+  List<AppointmentModel> get appointments =>
+      UnmodifiableListView(_appointments);
+  List<ClientModel> get clients => UnmodifiableListView(_clients);
+  List<ServiceModel> get services => UnmodifiableListView(_services);
+  List<WorkerModel> get workers => UnmodifiableListView(_workers);
   List<ScheduleRequestModel> get scheduleRequests =>
-      List.unmodifiable(_scheduleRequests);
+      UnmodifiableListView(_scheduleRequests);
+
+  /// Solicitudes de horario aún sin revisar (sin copiar la lista).
+  int get pendingRequestCount =>
+      _scheduleRequests.where((r) => r.status == 'Pendiente').length;
 
   // --- MÉTODOS DE NEGOCIO PARA CITAS ---
 
@@ -182,12 +190,6 @@ class SpaDataService extends ChangeNotifier {
     }
   }
 
-  static String _nowHHmm() {
-    final n = DateTime.now();
-    return '${n.hour.toString().padLeft(2, '0')}:'
-        '${n.minute.toString().padLeft(2, '0')}';
-  }
-
   /// Inicia la atención: pasa a "En curso" y registra la hora real.
   /// Devuelve la hora registrada, o null si la cita no puede iniciarse.
   String? startAppointment(String id) {
@@ -195,7 +197,7 @@ class SpaDataService extends ChangeNotifier {
     if (index == -1 || _appointments[index].status != 'Confirmada') {
       return null;
     }
-    final time = _nowHHmm();
+    final time = nowHm();
     _appointments[index] = _appointments[index].copyWith(
       status: 'En curso',
       startedAt: time,
@@ -211,9 +213,38 @@ class SpaDataService extends ChangeNotifier {
     if (index == -1) return null;
     final apt = _appointments[index];
     if (apt.status != 'En curso' || apt.balanceDue > 0) return null;
-    final time = _nowHHmm();
+    final time = nowHm();
     updateAppointment(apt.copyWith(status: 'Finalizada', finishedAt: time));
     return time;
+  }
+
+  /// Cambia el estado de una cita aplicando las reglas del diseño: no se
+  /// confirma sin el anticipo del 30 % y no se finaliza con saldo pendiente.
+  /// Iniciar y finalizar registran la hora real. Devuelve null si el cambio
+  /// se aplicó, o el motivo del rechazo.
+  String? changeStatus(String id, String newStatus) {
+    final apt = _appointments.where((a) => a.id == id).firstOrNull;
+    if (apt == null) return 'La cita ya no existe.';
+    if (newStatus == 'Confirmada' && !apt.meetsDeposit) {
+      return 'Para confirmar la cita registra primero el anticipo del 30 %.';
+    }
+    if (newStatus == 'Finalizada' && apt.balanceDue > 0) {
+      return 'No se puede finalizar una cita con saldo pendiente '
+          '(${money.format(apt.balanceDue)}). Liquida el total primero.';
+    }
+    switch (newStatus) {
+      case 'En curso':
+        if (startAppointment(id) == null) {
+          return 'Solo se puede iniciar una cita confirmada.';
+        }
+      case 'Finalizada':
+        if (finishAppointment(id) == null) {
+          return 'Solo se puede finalizar una cita en curso.';
+        }
+      default:
+        updateAppointment(apt.copyWith(status: newStatus));
+    }
+    return null;
   }
 
   void registerPayment({
@@ -246,7 +277,7 @@ class SpaDataService extends ChangeNotifier {
 
       String newStatus = current.status;
       if (newStatus == 'Pendiente' &&
-          newAmountPaid >= current.advanceDepositRequired) {
+          AppointmentModel.meetsDepositFor(newAmountPaid, current.totalAmount)) {
         newStatus = 'Confirmada';
       }
 
@@ -275,7 +306,10 @@ class SpaDataService extends ChangeNotifier {
       // para que su historial no se pierda al cambiarle el nombre.
       for (var i = 0; i < _appointments.length; i++) {
         final a = _appointments[i];
-        if (a.clientName == old.name) {
+        // Además del nombre se exige teléfono o correo iguales para no
+        // tocar las citas de otra clienta con el mismo nombre.
+        if (a.clientName == old.name &&
+            (a.clientPhone == old.phone || a.clientEmail == old.email)) {
           _appointments[i] = a.copyWith(
             clientName: client.name,
             clientPhone: client.phone,
@@ -371,9 +405,6 @@ class SpaDataService extends ChangeNotifier {
     return (start, end);
   }
 
-  static bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
   /// Primera cita activa que se superpone con el horario indicado, ya sea de
   /// la misma especialista o en la misma cabina. Null si está libre.
   AppointmentModel? findScheduleConflict({
@@ -389,7 +420,7 @@ class SpaDataService extends ChangeNotifier {
     final end = start + durationMinutes;
     for (final a in _appointments) {
       if (a.id == ignoreId || a.status == 'Cancelada') continue;
-      if (!_sameDay(a.date, date)) continue;
+      if (!DateUtils.isSameDay(a.date, date)) continue;
       if (a.workerName != workerName &&
           (cabin == null || a.cabinNumber != cabin)) {
         continue;
@@ -402,22 +433,80 @@ class SpaDataService extends ChangeNotifier {
     return null;
   }
 
-  /// Citas de una especialista que caen dentro de una franja de permiso.
-  /// Si la franja no se entiende, se considera el día completo.
-  List<AppointmentModel> appointmentsInSlot({
-    required String workerName,
+  /// Cabinas del spa, en el orden en que se asignan.
+  static const cabins = ['Cabina 1', 'Cabina 2', 'Cabina 3 - Suite'];
+
+  /// Primera cabina libre en el bloque indicado (se prueba antes
+  /// [preferredCabin], si se indica). Null si están todas ocupadas.
+  String? freeCabin({
     required DateTime date,
-    required String timeSlot,
+    required String time,
+    required int durationMinutes,
+    String? ignoreId,
+    String? preferredCabin,
+  }) => [?preferredCabin, ...cabins]
+      .where(
+        (c) =>
+            findScheduleConflict(
+              date: date,
+              time: time,
+              durationMinutes: durationMinutes,
+              workerName: '',
+              cabin: c,
+              ignoreId: ignoreId,
+            ) ==
+            null,
+      )
+      .firstOrNull;
+
+  /// Revisa un bloque completo antes de agendar o reagendar: horario válido
+  /// ([scheduleProblem]), sin choque con otra cita de la especialista y con
+  /// una cabina libre. Devuelve el motivo del rechazo en `error`, o la
+  /// cabina asignada en `cabin`.
+  ({String? error, String? cabin}) checkSlot({
+    required DateTime date,
+    required String time,
+    required int durationMinutes,
+    required String workerName,
+    String? ignoreId,
+    String? preferredCabin,
   }) {
-    final range = parseTimeRange(timeSlot);
-    return _appointments.where((a) {
-      if (a.workerName != workerName || a.status == 'Cancelada') return false;
-      if (!_sameDay(a.date, date)) return false;
-      if (range == null) return true;
-      final aStart = parseMinutes(a.time);
-      if (aStart == null) return true;
-      return aStart < range.$2 && range.$1 < aStart + a.durationMinutes;
-    }).toList()..sort((a, b) => a.time.compareTo(b.time));
+    final problem = scheduleProblem(
+      date: date,
+      time: time,
+      durationMinutes: durationMinutes,
+      workerName: workerName,
+    );
+    if (problem != null) return (error: problem, cabin: null);
+    final clash = findScheduleConflict(
+      date: date,
+      time: time,
+      durationMinutes: durationMinutes,
+      workerName: workerName,
+      ignoreId: ignoreId,
+    );
+    if (clash != null) {
+      return (
+        error:
+            '$workerName ya tiene una cita a las ${clash.time} '
+            '(${clash.clientName}). Elige otro horario.',
+        cabin: null,
+      );
+    }
+    final cabin = freeCabin(
+      date: date,
+      time: time,
+      durationMinutes: durationMinutes,
+      ignoreId: ignoreId,
+      preferredCabin: preferredCabin,
+    );
+    if (cabin == null) {
+      return (
+        error: 'No hay cabinas disponibles en ese horario. Elige otro.',
+        cabin: null,
+      );
+    }
+    return (error: null, cabin: cabin);
   }
 
   /// Permiso aprobado de la especialista que se cruza con el horario indicado.
@@ -487,14 +576,38 @@ class SpaDataService extends ChangeNotifier {
 
   /// Citas aún no atendidas que quedan dentro del permiso solicitado. Se
   /// calcula al momento de consultar, no solo cuando se creó la solicitud.
-  List<AppointmentModel> leaveConflicts(ScheduleRequestModel req) => [
-    for (var i = 0; i < req.dayCount; i++)
-      ...appointmentsInSlot(
-        workerName: req.workerName,
-        date: req.requestDate.add(Duration(days: i)),
-        timeSlot: req.timeSlot,
-      ).where((a) => a.status != 'Finalizada'),
-  ];
+  /// Ordenadas por día y hora.
+  List<AppointmentModel> leaveConflicts(ScheduleRequestModel req) =>
+      _leaveConflictsOf(req).toList()..sort((a, b) {
+        final byDay = DateUtils.dateOnly(a.date).compareTo(
+          DateUtils.dateOnly(b.date),
+        );
+        return byDay != 0 ? byDay : a.time.compareTo(b.time);
+      });
+
+  /// Indica si el permiso solicitado deja alguna cita sin atender (se
+  /// detiene en la primera que encuentra).
+  bool hasLeaveConflict(ScheduleRequestModel req) =>
+      _leaveConflictsOf(req).isNotEmpty;
+
+  /// Una sola pasada por la agenda: citas vigentes de la especialista dentro
+  /// del rango de días del permiso que se cruzan con su franja (si la franja
+  /// no se entiende, se considera el día completo).
+  Iterable<AppointmentModel> _leaveConflictsOf(ScheduleRequestModel req) {
+    final range = parseTimeRange(req.timeSlot);
+    return _appointments.where((a) {
+      if (a.workerName != req.workerName ||
+          a.status == 'Cancelada' ||
+          a.status == 'Finalizada') {
+        return false;
+      }
+      if (!req.coversDay(a.date)) return false;
+      if (range == null) return true;
+      final aStart = parseMinutes(a.time);
+      if (aStart == null) return true;
+      return aStart < range.$2 && range.$1 < aStart + a.durationMinutes;
+    });
+  }
 
   // --- MÉTODOS DE NEGOCIO PARA SOLICITUDES DE HORARIO ---
 
@@ -507,7 +620,7 @@ class SpaDataService extends ChangeNotifier {
 
   /// Observaciones administrativas registradas en la sesión (la última al
   /// final).
-  List<String> get adminNotes => List.unmodifiable(_adminNotes);
+  List<String> get adminNotes => UnmodifiableListView(_adminNotes);
 
   void addAdminNote(String note) {
     _adminNotes.add(note);
@@ -525,15 +638,14 @@ class SpaDataService extends ChangeNotifier {
 
       // Con terapeuta sustituta se reasignan todas las citas que caen dentro
       // del permiso (no solo la detectada al crear la solicitud).
+      // Se usa solo el cálculo actual: la cita detectada al crear la solicitud
+      // pudo reagendarse o reasignarse después y ya no estar afectada.
       if (reassignedWorkerName != null) {
-        final ids = {
-          ...leaveConflicts(req).map((a) => a.id),
-          if (req.hasConflict && req.conflictingAppointmentId != null)
-            req.conflictingAppointmentId!,
-        };
-        final matches = _workers.where((w) => w.name == reassignedWorkerName);
-        if (matches.isNotEmpty) {
-          final reassignedWorker = matches.first;
+        final ids = leaveConflicts(req).map((a) => a.id).toSet();
+        final reassignedWorker = _workers
+            .where((w) => w.name == reassignedWorkerName)
+            .firstOrNull;
+        if (reassignedWorker != null) {
           for (var i = 0; i < _appointments.length; i++) {
             final a = _appointments[i];
             if (!ids.contains(a.id) ||
@@ -577,58 +689,5 @@ class SpaDataService extends ChangeNotifier {
       );
       notifyListeners();
     }
-  }
-
-  // --- MÉTRICAS Y REPORTES ---
-
-  double get totalIncomeToday {
-    final now = DateTime.now();
-    return _appointments
-        .where(
-          (a) =>
-              a.date.year == now.year &&
-              a.date.month == now.month &&
-              a.date.day == now.day,
-        )
-        .fold(0.0, (sum, a) => sum + a.amountPaid);
-  }
-
-  double get totalExpectedToday {
-    final now = DateTime.now();
-    return _appointments
-        .where(
-          (a) =>
-              a.date.year == now.year &&
-              a.date.month == now.month &&
-              a.date.day == now.day &&
-              a.status != 'Cancelada',
-        )
-        .fold(0.0, (sum, a) => sum + a.totalAmount);
-  }
-
-  double get totalPendingBalanceToday {
-    final now = DateTime.now();
-    return _appointments
-        .where(
-          (a) =>
-              a.date.year == now.year &&
-              a.date.month == now.month &&
-              a.date.day == now.day &&
-              a.status != 'Cancelada',
-        )
-        .fold(0.0, (sum, a) => sum + a.balanceDue);
-  }
-
-  int get appointmentsCountToday {
-    final now = DateTime.now();
-    return _appointments
-        .where(
-          (a) =>
-              a.date.year == now.year &&
-              a.date.month == now.month &&
-              a.date.day == now.day &&
-              a.status != 'Cancelada',
-        )
-        .length;
   }
 }

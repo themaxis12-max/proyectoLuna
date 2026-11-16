@@ -5,11 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
-import '../../widgets/worker_page_header.dart';
+import '../../widgets/hover_widgets.dart';
 
 /// Paleta local del "Inicio" del especialista (diseño Stitch).
 class _P {
@@ -48,24 +49,8 @@ TextStyle _sans(
   height: height,
 );
 
-String _capitalizeWords(String s) => s
-    .split(' ')
-    .map((w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
-    .join(' ');
-
-String _endTime(String start, int minutes) {
-  final parts = start.split(':');
-  final h = int.tryParse(parts.first) ?? 0;
-  final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-  final total = h * 60 + m + minutes;
-  return '${((total ~/ 60) % 24).toString().padLeft(2, '0')}:'
-      '${(total % 60).toString().padLeft(2, '0')}';
-}
-
 class WorkerHomeScreen extends StatelessWidget {
-  final ValueChanged<int>? onNavigateTab;
-
-  const WorkerHomeScreen({super.key, this.onNavigateTab});
+  const WorkerHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -75,19 +60,19 @@ class WorkerHomeScreen extends StatelessWidget {
 
     final now = DateTime.now();
     final appointments =
-        spaData.appointments.where((a) {
-          final isToday =
-              a.date.year == now.year &&
-              a.date.month == now.month &&
-              a.date.day == now.day;
-          return isToday &&
-              a.workerName == workerName &&
-              a.status != 'Cancelada';
-        }).toList()
+        spaData.appointments
+            .where(
+              (a) =>
+                  DateUtils.isSameDay(a.date, now) &&
+                  a.workerName == workerName &&
+                  a.status != 'Cancelada',
+            )
+            .toList()
           ..sort((a, b) => a.time.compareTo(b.time));
 
-    final matches = spaData.workers.where((w) => w.name == workerName);
-    final worker = matches.isEmpty ? null : matches.first;
+    final worker = spaData.workers
+        .where((w) => w.name == workerName)
+        .firstOrNull;
     final specialty =
         worker?.roleName ?? auth.currentUser?.roleDisplayName ?? '';
 
@@ -475,20 +460,18 @@ class WorkerHomeScreen extends StatelessWidget {
           // finaliza con saldo pendiente.
           final messenger = ScaffoldMessenger.of(context);
           Navigator.of(ctx).pop();
-          if (status == 'En curso') {
-            spaData.startAppointment(apt.id);
-          } else if (status == 'Finalizada') {
-            if (spaData.finishAppointment(apt.id) == null) {
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'No se puede finalizar la atención: existe un saldo pendiente. Registra el pago desde la Agenda para continuar.',
-                  ),
+          final reason = spaData.changeStatus(apt.id, status);
+          if (reason != null) {
+            messenger.showSnackBar(
+              SnackBar(
+                // Con saldo pendiente se indica dónde registrar el pago.
+                content: Text(
+                  status == 'Finalizada'
+                      ? 'No se puede finalizar la atención: existe un saldo pendiente. Registra el pago desde la Agenda para continuar.'
+                      : reason,
                 ),
-              );
-            }
-          } else {
-            spaData.updateAppointment(apt.copyWith(status: status));
+              ),
+            );
           }
         },
       ),
@@ -550,7 +533,7 @@ class _HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final date = _capitalizeWords(
+    final date = capWords(
       DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(now),
     );
     final shift = now.hour < 14 ? 'JORNADA MATUTINA' : 'JORNADA VESPERTINA';
@@ -824,7 +807,7 @@ class _AppointmentTileState extends State<_AppointmentTile> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  '${apt.time} - ${_endTime(apt.time, apt.durationMinutes)}',
+                  '${apt.time} - ${addMinutes(apt.time, apt.durationMinutes)}',
                   style: _sans(
                     11.5,
                     color: active ? _P.rose : _P.text,
@@ -1091,7 +1074,7 @@ class _AppointmentSheet extends StatelessWidget {
                                   icon: Icons.schedule,
                                   label: 'HORARIO',
                                   value:
-                                      '${apt.time} - ${_endTime(apt.time, apt.durationMinutes)} hrs',
+                                      '${apt.time} - ${addMinutes(apt.time, apt.durationMinutes)} hrs',
                                 ),
                               ),
                               const SizedBox(width: 8),

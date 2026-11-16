@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../services/spa_data_service.dart';
@@ -50,19 +51,9 @@ TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
 TextStyle _caption({Color color = _P.textVariant}) =>
     _sans(10, color: color, weight: FontWeight.w600, spacing: 0.4);
 
-final _money = NumberFormat(r'$#,##0', 'es');
-
-String _initials(String name) => name
-    .trim()
-    .split(RegExp(r'\s+'))
-    .where((p) => p.isNotEmpty)
-    .take(2)
-    .map((p) => p[0].toUpperCase())
-    .join();
-
 String _date(DateTime d) {
   final m = DateFormat('MMM', 'es_ES').format(d).replaceAll('.', '');
-  return '${d.day.toString().padLeft(2, '0')} ${m[0].toUpperCase()}${m.substring(1)} ${d.year}';
+  return '${d.day.toString().padLeft(2, '0')} ${capFirst(m)} ${d.year}';
 }
 
 bool _isActive(ClientModel c) => c.status.startsWith('Activ');
@@ -111,7 +102,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Widget _avatar(String name, double radius, TextStyle style) => CircleAvatar(
     radius: radius,
     backgroundColor: _P.secondaryContainer,
-    child: Text(_initials(name), style: style),
+    child: Text(initials(name), style: style),
   );
 
   Widget _statusBadge(bool active) => Container(
@@ -463,7 +454,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      name.dispose();
+      phone.dispose();
+      notes.dispose();
+    });
   }
 
   void _confirmStatus(SpaDataService spa, ClientModel c) {
@@ -806,7 +801,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            _money.format(a.totalAmount),
+                            money.format(a.totalAmount),
                             style: _sans(
                               13,
                               color: _P.text,

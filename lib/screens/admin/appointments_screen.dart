@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
@@ -42,24 +43,8 @@ TextStyle _sans(
 TextStyle _caption({Color color = _P.textVariant}) =>
     _sans(10, color: color, weight: FontWeight.w600, spacing: 0.4);
 
-String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 String _shortDate(DateTime d) =>
-    '${d.day} ${_cap(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''))}';
-
-String _initials(String name) => name
-    .trim()
-    .split(RegExp(r'\s+'))
-    .where((p) => p.isNotEmpty)
-    .take(2)
-    .map((p) => p[0].toUpperCase())
-    .join();
-
-String _slot(AppointmentModel a) {
-  final start = SpaDataService.parseMinutes(a.time) ?? 0;
-  final end = start + a.durationMinutes;
-  return '${a.time} - ${((end ~/ 60) % 24).toString().padLeft(2, '0')}:${(end % 60).toString().padLeft(2, '0')}';
-}
+    '${d.day} ${capFirst(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''))}';
 
 /// Categoría de pago del diseño: Sin anticipo, Anticipo registrado, Pago
 /// parcial, Pagado (o Cancelado si la cita se anuló).
@@ -108,7 +93,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     String range = 'Sin citas registradas';
     if (all.isNotEmpty) {
       final first = all.first.date, last = all.last.date;
-      final month = _cap(DateFormat('MMMM', 'es_ES').format(last));
+      final month = capFirst(DateFormat('MMMM', 'es_ES').format(last));
       range = first.day == last.day && first.month == last.month
           ? 'Jornada ${first.day} $month'
           : first.month == last.month
@@ -698,7 +683,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     radius: 12,
                     backgroundColor: _P.primary,
                     child: Text(
-                      _initials(a.workerName),
+                      initials(a.workerName),
                       style: _sans(
                         9,
                         color: Colors.white,
@@ -712,7 +697,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ),
             ),
             cell(4, text(_shortDate(a.date))),
-            cell(5, text(_slot(a), weight: FontWeight.w500)),
+            cell(5, text(timeRange(a.time, a.durationMinutes), weight: FontWeight.w500)),
             cell(6, _statusBadge(a.status)),
             cell(7, _paymentBadge(a)),
             cell(

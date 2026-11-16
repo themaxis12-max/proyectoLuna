@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
-import '../../widgets/worker_page_header.dart';
+import '../../widgets/hover_widgets.dart';
 
 /// Paleta del diseño Stitch aprobado ("Trabajador - Mi Agenda").
 abstract final class _P {
@@ -55,21 +56,7 @@ TextStyle _serif(double size, {Color color = _P.text}) =>
 TextStyle _caption({Color color = _P.textVariant}) =>
     _sans(10, color: color, weight: FontWeight.w700, spacing: 0.5);
 
-final _money = NumberFormat(r'$#,##0', 'es');
-
-String _cap(String s) => s
-    .split(' ')
-    .map((w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
-    .join(' ');
-
-String _hhmm(int minutes) =>
-    '${((minutes ~/ 60) % 24).toString().padLeft(2, '0')}:'
-    '${(minutes % 60).toString().padLeft(2, '0')}';
-
 int _start(AppointmentModel a) => SpaDataService.parseMinutes(a.time) ?? 0;
-
-String _slot(AppointmentModel a) =>
-    '${a.time} - ${_hhmm(_start(a) + a.durationMinutes)}';
 
 String _ref(AppointmentModel a) {
   final digits = a.id.replaceAll(RegExp(r'[^0-9]'), '');
@@ -77,15 +64,13 @@ String _ref(AppointmentModel a) {
   return 'Ref #CITA-$tail';
 }
 
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
+// Formato fijo de la cabecera semanal: se crea una vez y no en cada día.
+final _weekDayFormat = DateFormat('EEE d', 'es_ES');
 
 /// Agenda del especialista (diseño Stitch): turnos del día con inicio,
 /// término y cobro de cada cita, vista semanal y panel de sesión actual.
 class WorkerAgendaScreen extends StatefulWidget {
-  const WorkerAgendaScreen({super.key, this.onNavigateTab});
-
-  final ValueChanged<int>? onNavigateTab;
+  const WorkerAgendaScreen({super.key});
 
   @override
   State<WorkerAgendaScreen> createState() => _WorkerAgendaScreenState();
@@ -124,9 +109,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
       );
 
   Future<void> _startFlow(SpaDataService spa, AppointmentModel a) async {
-    final now = TimeOfDay.now();
-    final clock =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} hrs';
+    final clock = '${nowHm()} hrs';
     final ok = await _confirm(
       icon: Icons.play_arrow,
       color: _P.secondary,
@@ -136,7 +119,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
       rows: [
         ('Servicio:', a.serviceName),
         ('Cliente:', a.clientName),
-        ('Hora programada:', _slot(a)),
+        ('Hora programada:', timeRange(a.time, a.durationMinutes)),
         ('Hora actual de inicio:', clock),
       ],
       confirmIcon: Icons.check,
@@ -156,14 +139,12 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
     if (a.balanceDue > 0) {
       showWorkerToast(
         context,
-        'No se puede finalizar la atención: existe un saldo pendiente de ${_money.format(a.balanceDue)}. Registra el pago para continuar.',
+        'No se puede finalizar la atención: existe un saldo pendiente de ${money.format(a.balanceDue)}. Registra el pago para continuar.',
       );
       _pay(spa, a, fromFinish: true);
       return;
     }
-    final now = TimeOfDay.now();
-    final clock =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} hrs';
+    final clock = '${nowHm()} hrs';
     final ok = await _confirm(
       icon: Icons.task_alt,
       color: _P.primary,
@@ -328,9 +309,9 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
             .where((a) => a.workerName == workerName && a.status != 'Cancelada')
             .toList()
           ..sort((a, b) => _start(a).compareTo(_start(b)));
-    final dayList = mine.where((a) => _sameDay(a.date, _date)).toList();
-    final todayList = mine.where((a) => _sameDay(a.date, _today)).toList();
-    final isToday = _sameDay(_date, _today);
+    final dayList = mine.where((a) => DateUtils.isSameDay(a.date, _date)).toList();
+    final todayList = mine.where((a) => DateUtils.isSameDay(a.date, _today)).toList();
+    final isToday = DateUtils.isSameDay(_date, _today);
     final minutes = dayList.fold<int>(0, (s, a) => s + a.durationMinutes);
 
     final current = todayList.where((a) => a.status == 'En curso').firstOrNull;
@@ -500,7 +481,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
   Widget _toolbar(int count, int minutes, bool isToday, DateTime weekStart) {
     final label = _weekly
         ? 'Semana ${DateFormat('d MMM', 'es_ES').format(weekStart)} - ${DateFormat('d MMM y', 'es_ES').format(weekStart.add(const Duration(days: 5)))}'
-        : _cap(DateFormat("d 'de' MMMM 'de' y", 'es_ES').format(_date));
+        : capWords(DateFormat("d 'de' MMMM 'de' y", 'es_ES').format(_date));
 
     Widget navBtn(IconData icon, String tip, VoidCallback onTap) => Tooltip(
       message: tip,
@@ -693,7 +674,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                       style: _caption(color: _P.tertiary),
                     ),
                     Text(
-                      _cap(DateFormat("EEEE, d 'de' MMMM", 'es_ES').format(_date)),
+                      capWords(DateFormat("EEEE, d 'de' MMMM", 'es_ES').format(_date)),
                       style: _serif(18),
                     ),
                   ],
@@ -793,7 +774,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
           ),
         ),
         Text(
-          '${_hhmm(from)} - ${_hhmm(from + 60)} · 60 min',
+          '${formatHm(from)} - ${formatHm(from + 60)} · 60 min',
           style: _sans(11, weight: FontWeight.w500),
         ),
       ],
@@ -854,17 +835,17 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
             const Color(0xFF78350F),
             const Color(0xFFFDE68A),
             Icons.pending_outlined,
-            'Parcial (${_money.format(a.balanceDue)})',
+            'Parcial (${money.format(a.balanceDue)})',
           )
         : (
             const Color(0xFFFFE4E6),
             const Color(0xFF9F1239),
             const Color(0xFFFECDD3),
             Icons.error_outline,
-            'Pendiente (${_money.format(a.balanceDue)})',
+            'Pendiente (${money.format(a.balanceDue)})',
           );
     return Tooltip(
-      message: 'Saldo: ${_money.format(a.balanceDue)}',
+      message: 'Saldo: ${money.format(a.balanceDue)}',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
@@ -987,7 +968,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                _slot(a),
+                                timeRange(a.time, a.durationMinutes),
                                 style: _sans(
                                   15,
                                   color: active ? _P.primary : _P.text,
@@ -1131,7 +1112,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                                           ),
                                         ),
                                         TextSpan(
-                                          text: _money.format(a.totalAmount),
+                                          text: money.format(a.totalAmount),
                                           style: _sans(
                                             12,
                                             color: _P.text,
@@ -1173,7 +1154,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
   ) {
     final days = [for (var i = 0; i < 6; i++) weekStart.add(Duration(days: i))];
     List<AppointmentModel> of(DateTime d) =>
-        mine.where((a) => _sameDay(a.date, d)).toList();
+        mine.where((a) => DateUtils.isSameDay(a.date, d)).toList();
 
     Widget mini(AppointmentModel a) {
       final active = a.status == 'En curso';
@@ -1202,13 +1183,13 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _slot(a),
+                        timeRange(a.time, a.durationMinutes),
                         overflow: TextOverflow.ellipsis,
                         style: _sans(10, weight: FontWeight.w700),
                       ),
                     ),
                     Text(
-                      _money.format(
+                      money.format(
                         a.balanceDue > 0 ? a.balanceDue : a.totalAmount,
                       ),
                       style: _sans(
@@ -1287,7 +1268,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           padding: const EdgeInsets.all(4),
-                          decoration: _sameDay(d, _today)
+                          decoration: DateUtils.isSameDay(d, _today)
                               ? BoxDecoration(
                                   color: _P.highest,
                                   borderRadius: BorderRadius.circular(6),
@@ -1296,9 +1277,9 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                           child: Column(
                             children: [
                               Text(
-                                '${DateFormat('EEE d', 'es_ES').format(d).replaceAll('.', '').toUpperCase()}${_sameDay(d, _today) ? ' (HOY)' : ''}',
+                                '${_weekDayFormat.format(d).replaceAll('.', '').toUpperCase()}${DateUtils.isSameDay(d, _today) ? ' (HOY)' : ''}',
                                 style: _caption(
-                                  color: _sameDay(d, _today)
+                                  color: DateUtils.isSameDay(d, _today)
                                       ? _P.primary
                                       : _P.textVariant,
                                 ),
@@ -1307,10 +1288,10 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                                 '${of(d).length} ${of(d).length == 1 ? 'Cita' : 'Citas'}',
                                 style: _sans(
                                   11,
-                                  color: _sameDay(d, _today)
+                                  color: DateUtils.isSameDay(d, _today)
                                       ? _P.primary
                                       : _P.outline,
-                                  weight: _sameDay(d, _today)
+                                  weight: DateUtils.isSameDay(d, _today)
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                 ),
@@ -1332,10 +1313,10 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                       Expanded(
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 2),
-                          padding: _sameDay(d, _today)
+                          padding: DateUtils.isSameDay(d, _today)
                               ? const EdgeInsets.all(4)
                               : EdgeInsets.zero,
-                          decoration: _sameDay(d, _today)
+                          decoration: DateUtils.isSameDay(d, _today)
                               ? BoxDecoration(
                                   color: _P.high.withValues(alpha: 0.3),
                                   borderRadius: BorderRadius.circular(8),
@@ -1445,7 +1426,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: field('Horario', _slot(a))),
+                      Expanded(child: field('Horario', timeRange(a.time, a.durationMinutes))),
                       Expanded(
                         child: field('Duración', '${a.durationMinutes} minutos'),
                       ),
@@ -1503,7 +1484,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
                     _Btn(
                       icon: Icons.credit_card,
                       label:
-                          'Cobrar Saldo Pendiente (${_money.format(a.balanceDue)})',
+                          'Cobrar Saldo Pendiente (${money.format(a.balanceDue)})',
                       bg: _P.primary.withValues(alpha: 0.1),
                       fg: _P.primary,
                       expand: true,
@@ -1557,7 +1538,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
             spacing: 8,
             children: [
               Text(
-                '${_slot(a)} (${a.durationMinutes}m)',
+                '${timeRange(a.time, a.durationMinutes)} (${a.durationMinutes}m)',
                 style: _sans(12, weight: FontWeight.w600),
               ),
               Text('•', style: _sans(12)),
@@ -1700,8 +1681,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
   void _submit() {
     final apt = widget.apt;
     // "30.000" se lee como 30000.
-    final amount =
-        double.tryParse(_amount.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final amount = parseMoney(_amount.text);
     if (amount <= 0) {
       showWorkerToast(context, 'Por favor ingresa un monto válido mayor a cero');
       return;
@@ -1709,7 +1689,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
     if (amount > apt.balanceDue) {
       showWorkerToast(
         context,
-        'El monto no puede superar el saldo pendiente de ${_money.format(apt.balanceDue)}',
+        'El monto no puede superar el saldo pendiente de ${money.format(apt.balanceDue)}',
       );
       return;
     }
@@ -1725,7 +1705,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
     Navigator.of(context).pop();
     showWorkerToast(
       toastContext,
-      'Pago de ${_money.format(amount)} registrado exitosamente ($label).',
+      'Pago de ${money.format(amount)} registrado exitosamente ($label).',
     );
   }
 
@@ -1836,7 +1816,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
                                   children: [
                                     TextSpan(
                                       text:
-                                          'Para poder marcar la cita como finalizada, es obligatorio registrar el cobro del saldo restante de ${_money.format(apt.balanceDue)}.',
+                                          'Para poder marcar la cita como finalizada, es obligatorio registrar el cobro del saldo restante de ${money.format(apt.balanceDue)}.',
                                       style: _sans(
                                         12,
                                         color: const Color(0xFF78350F),
@@ -1862,10 +1842,10 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
                         children: [
                           row('Cliente:', apt.clientName),
                           row('Servicio:', apt.serviceName),
-                          row('Precio total:', _money.format(apt.totalAmount)),
+                          row('Precio total:', money.format(apt.totalAmount)),
                           row(
                             'Pagado a la fecha:',
-                            _money.format(apt.amountPaid),
+                            money.format(apt.amountPaid),
                           ),
                           const Divider(height: 14),
                           Row(
@@ -1881,7 +1861,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
                                 ),
                               ),
                               Text(
-                                _money.format(apt.balanceDue),
+                                money.format(apt.balanceDue),
                                 style: _sans(
                                   18,
                                   color: _P.primary,
@@ -2045,7 +2025,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
                               ),
                             ),
                             Text(
-                              '+${_money.format(p.amount)}',
+                              '+${money.format(p.amount)}',
                               style: _sans(
                                 12,
                                 color: const Color(0xFF047857),

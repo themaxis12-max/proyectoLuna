@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
@@ -60,12 +61,9 @@ TextStyle _caption({Color color = _P.textVariant}) =>
 
 TextStyle _title() => _sans(15, color: _P.text, weight: FontWeight.w600);
 
-final _money = NumberFormat(r'$#,##0', 'es');
-
-String _cap(String s) => s
-    .split(' ')
-    .map((w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
-    .join(' ');
+// Formatos de fecha fijos: se crean una vez y no en cada fila.
+final _longDateFormat = DateFormat("dd 'de' MMMM y", 'es_ES');
+final _shortMonthFormat = DateFormat('MMM', 'es_ES');
 
 String _pct(num part, num total) =>
     total <= 0 ? '0.0%' : '${(part / total * 100).toStringAsFixed(1)}%';
@@ -277,14 +275,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               fg: Colors.white,
                               onTap: () {
                                 // "25.000" se lee como 25000.
-                                final amount =
-                                    double.tryParse(
-                                      amountCtrl.text.replaceAll(
-                                        RegExp(r'[^0-9]'),
-                                        '',
-                                      ),
-                                    ) ??
-                                    0;
+                                final amount = parseMoney(amountCtrl.text);
                                 final concept = conceptCtrl.text.trim();
                                 final messenger = ScaffoldMessenger.of(context);
                                 if (amount <= 0 || concept.isEmpty) {
@@ -324,7 +315,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      amountCtrl.dispose();
+      conceptCtrl.dispose();
+    });
   }
 
   // ---- Construcción -------------------------------------------------------
@@ -348,10 +342,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final last = to.subtract(const Duration(days: 1));
     bool inPeriod(DateTime d) => !d.isBefore(from) && d.isBefore(to);
     String long(DateTime d) =>
-        _cap(DateFormat("dd 'de' MMMM y", 'es_ES').format(d));
+        capWords(_longDateFormat.format(d));
     final rangeLabel = '${long(from)} — ${long(last)}';
     String shortMonth(DateTime d) =>
-        _cap(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''));
+        capWords(_shortMonthFormat.format(d).replaceAll('.', ''));
 
     final all = spa.appointments.where((a) => inPeriod(a.date)).toList()
       ..sort((a, b) {
@@ -555,7 +549,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
       (
         'mes',
-        'Este mes (${_cap(DateFormat('MMMM y', 'es_ES').format(today))})',
+        'Este mes (${capWords(DateFormat('MMMM y', 'es_ES').format(today))})',
       ),
     ];
     return Wrap(
@@ -939,7 +933,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(label, style: _caption()),
-                    Text(_money.format(v), style: _title()),
+                    Text(money.format(v), style: _title()),
                   ],
                 ),
               ),
@@ -993,7 +987,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _moneyCard(
                   label: 'Importe total de citas',
                   icon: Icons.request_quote_outlined,
-                  value: _money.format(totalAmount),
+                  value: money.format(totalAmount),
                   foot:
                       'Suma de todas las tarifas fijadas de las citas en el periodo.',
                   bg: _P.low,
@@ -1004,7 +998,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _moneyCard(
                   label: 'Dinero recibido',
                   icon: Icons.payments_outlined,
-                  value: _money.format(received),
+                  value: money.format(received),
                   foot:
                       'Anticipos previos + pagos de saldo liquidados efectivamente en caja.',
                   bg: _P.tertiaryFixed.withValues(alpha: 0.3),
@@ -1016,7 +1010,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 _moneyCard(
                   label: 'Saldo pendiente',
                   icon: Icons.pending_outlined,
-                  value: _money.format(balance),
+                  value: money.format(balance),
                   foot:
                       'Diferencia por cobrar al completar citas confirmadas/pendientes.',
                   bg: _P.secondaryContainer.withValues(alpha: 0.4),
@@ -1137,7 +1131,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _moneyCard(
           label: 'Ingresos efectivamente recibidos',
           icon: Icons.trending_up,
-          value: _money.format(income),
+          value: money.format(income),
           foot: 'Monto liquidado y verificado en caja durante el ciclo activo.',
           bg: _P.low,
           border: _P.container,
@@ -1147,7 +1141,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _moneyCard(
           label: 'Gastos de personal registrados',
           icon: Icons.trending_down,
-          value: _money.format(expenses),
+          value: money.format(expenses),
           foot: 'Comisiones y pagos liquidados a especialistas del spa.',
           bg: _P.errorContainer.withValues(alpha: 0.4),
           border: _P.error.withValues(alpha: 0.2),
@@ -1157,7 +1151,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _moneyCard(
           label: 'Ganancia después de gastos',
           icon: Icons.savings_outlined,
-          value: _money.format(income - expenses),
+          value: money.format(income - expenses),
           foot: 'Margen operativo disponible (Ingresos recibidos menos gastos).',
           bg: _P.tertiaryFixed.withValues(alpha: 0.4),
           border: _P.tertiary.withValues(alpha: 0.2),
@@ -1432,7 +1426,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   Expanded(
                     flex: 3,
                     child: _cell(
-                      _money.format(rows[i].totalAmount),
+                      money.format(rows[i].totalAmount),
                       color: _P.text,
                       weight: FontWeight.w600,
                     ),
@@ -1598,7 +1592,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   Expanded(
                     flex: 3,
                     child: _cell(
-                      _money.format(staff[i].amount),
+                      money.format(staff[i].amount),
                       color: _P.error,
                       weight: FontWeight.w600,
                     ),
@@ -1608,7 +1602,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
           _tableFooter(
-            '${staff.length} ${staff.length == 1 ? 'pago a personal registrado' : 'pagos a personal registrados'} en el periodo (Total: ${_money.format(total)})',
+            '${staff.length} ${staff.length == 1 ? 'pago a personal registrado' : 'pagos a personal registrados'} en el periodo (Total: ${money.format(total)})',
             'Libro de egresos actualizado',
           ),
         ],

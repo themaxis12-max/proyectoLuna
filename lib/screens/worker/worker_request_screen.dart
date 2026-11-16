@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/schedule_request_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
-import '../../widgets/worker_page_header.dart';
+import '../../widgets/hover_widgets.dart';
 
 /// Paleta del diseño Stitch aprobado ("Trabajador - Solicitar Horario Fuera").
 abstract final class _P {
@@ -59,10 +60,10 @@ TextStyle _caption({
 TextStyle _label() =>
     _sans(11, weight: FontWeight.w600, spacing: 0.6, color: _P.textVariant);
 
-String _cap(String s) => s
-    .split(' ')
-    .map((w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
-    .join(' ');
+// Formatos de fecha fijos del historial: se crean una vez y no en cada fila.
+final _dayFormat = DateFormat('d MMMM y', 'es_ES');
+final _longDayFormat = DateFormat("EEEE, dd 'de' MMMM y", 'es_ES');
+final _sentFormat = DateFormat("d MMMM y 'a las' HH:mm", 'es_ES');
 
 /// Días de permiso disponibles al año según el diseño.
 const _yearlyAllowance = 12;
@@ -89,9 +90,7 @@ IconData _typeIcon(String type) {
 /// con tipo, rango de fechas y jornada, más el historial de solicitudes con
 /// la respuesta de la administración.
 class WorkerRequestScreen extends StatefulWidget {
-  const WorkerRequestScreen({super.key, this.onNavigateTab});
-
-  final ValueChanged<int>? onNavigateTab;
+  const WorkerRequestScreen({super.key});
 
   @override
   State<WorkerRequestScreen> createState() => _WorkerRequestScreenState();
@@ -117,9 +116,6 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     final n = DateTime.now();
     return DateTime(n.year, n.month, n.day);
   }
-
-  static String _hm(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   Future<void> _pickDate({required bool start}) async {
     final first = start ? _today : (_startDate ?? _today);
@@ -189,7 +185,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
       endDate: _endDate,
       timeSlot: _allDay
           ? 'Jornada completa'
-          : '${_hm(_startTime)} - ${_hm(_endTime)}',
+          : '${hmOf(_startTime)} - ${hmOf(_endTime)}',
       reasonCategory: _type!,
       justification: reason,
       status: 'Pendiente',
@@ -618,7 +614,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                     child: _field(
                       label: 'Hora de Inicio',
                       child: _pickerBox(
-                        text: _hm(_startTime),
+                        text: hmOf(_startTime),
                         placeholder: false,
                         icon: Icons.schedule,
                         color: _P.lowest,
@@ -632,7 +628,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                     child: _field(
                       label: 'Hora de Término',
                       child: _pickerBox(
-                        text: _hm(_endTime),
+                        text: hmOf(_endTime),
                         placeholder: false,
                         icon: Icons.schedule,
                         color: _P.lowest,
@@ -939,21 +935,19 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     final String dateText;
     if (r.dayCount > 1) {
       dateText =
-          '${_cap(DateFormat('d MMMM y', 'es_ES').format(r.requestDate))} - ${_cap(DateFormat('d MMMM y', 'es_ES').format(r.lastDay))} (${r.dayCount} días)';
+          '${capWords(_dayFormat.format(r.requestDate))} - ${capWords(_dayFormat.format(r.lastDay))} (${r.dayCount} días)';
     } else if (approved && allDay) {
       dateText =
-          '${_cap(DateFormat('d MMMM y', 'es_ES').format(r.requestDate))} (1 Día Completo)';
+          '${capWords(_dayFormat.format(r.requestDate))} (1 Día Completo)';
     } else {
-      dateText = _cap(
-        DateFormat("EEEE, dd 'de' MMMM y", 'es_ES').format(r.requestDate),
+      dateText = capWords(
+        _longDayFormat.format(r.requestDate),
       );
     }
     final range = SpaDataService.parseTimeRange(r.timeSlot);
-    String hm(int m) =>
-        '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
     final timeText = range == null
         ? 'Jornada Completa Spa'
-        : '${hm(range.$1)} - ${hm(range.$2)} hrs';
+        : '${formatHm(range.$1)} - ${formatHm(range.$2)} hrs';
 
     final response =
         r.adminResponse ??
@@ -1022,7 +1016,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                                   ),
                                   if (r.createdAt != null)
                                     Text(
-                                      'Enviado: ${_cap(DateFormat("d MMMM y 'a las' HH:mm", 'es_ES').format(r.createdAt!))}',
+                                      'Enviado: ${capWords(_sentFormat.format(r.createdAt!))}',
                                       style: _caption(weight: FontWeight.w600),
                                     ),
                                 ],

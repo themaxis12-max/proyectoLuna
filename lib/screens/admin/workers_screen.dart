@@ -494,7 +494,11 @@ class _WorkersScreenState extends State<WorkersScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      name.dispose();
+      role.dispose();
+      schedule.dispose();
+    });
   }
 
   void _openDetails(SpaDataService spa, WorkerModel w) {

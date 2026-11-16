@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/schedule_request_model.dart';
 import '../../models/worker_model.dart';
@@ -53,16 +54,9 @@ TextStyle _caption({
   FontStyle? style,
 }) => _sans(10, color: color, weight: weight, spacing: 0.4, style: style);
 
-String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-  return parts.take(2).map((p) => p[0].toUpperCase()).join();
-}
-
-String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 String _day(DateTime d) {
-  final wd = _cap(DateFormat('EEE', 'es_ES').format(d).replaceAll('.', ''));
-  final mo = _cap(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''));
+  final wd = capFirst(DateFormat('EEE', 'es_ES').format(d).replaceAll('.', ''));
+  final mo = capFirst(DateFormat('MMM', 'es_ES').format(d).replaceAll('.', ''));
   return '$wd ${d.day} $mo, ${d.year}';
 }
 
@@ -72,11 +66,9 @@ String _periodDate(ScheduleRequestModel r) =>
 String _periodTime(ScheduleRequestModel r) {
   final range = SpaDataService.parseTimeRange(r.timeSlot);
   if (range == null) return 'Jornada Completa';
-  String hm(int m) =>
-      '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
   final mins = range.$2 - range.$1;
   final dur = mins % 60 == 0 ? '${mins ~/ 60}h' : '${mins ~/ 60}h ${mins % 60}m';
-  return '${hm(range.$1)} - ${hm(range.$2)} hrs ($dur)';
+  return '${formatHm(range.$1)} - ${formatHm(range.$2)} hrs ($dur)';
 }
 
 class ScheduleRequestsScreen extends StatefulWidget {
@@ -444,7 +436,9 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      noteCtrl.dispose();
+    });
   }
 
   /// El rechazo exige una nota para el trabajador (su historial la muestra
@@ -523,7 +517,9 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      ctrl.dispose();
+    });
   }
 
   void _saveNote(SpaDataService spa) {
@@ -857,7 +853,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                   radius: 16,
                   backgroundColor: _P.container,
                   child: Text(
-                    _initials(r.workerName),
+                    initials(r.workerName),
                     style: _caption(color: _P.navy),
                   ),
                 ),

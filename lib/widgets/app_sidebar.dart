@@ -2,8 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
+import '../core/utils/format.dart';
 import '../services/auth_service.dart';
 import '../services/spa_data_service.dart';
+import 'design_scale.dart';
+
+/// Barra lateral con el ancho del diseño: 256 px en ventanas anchas y 220 px
+/// en las demás (se construyó a 220 px y se amplía con [DesignScale]).
+class ScaledSidebar extends StatelessWidget {
+  const ScaledSidebar({
+    super.key,
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: MediaQuery.sizeOf(context).width >= 1240 ? 256 : 220,
+      child: DesignScale(
+        minLogicalWidth: 220,
+        maxFactor: 256 / 220,
+        child: AppSidebar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+        ),
+      ),
+    );
+  }
+}
 
 /// Barra lateral principal (diseño Stitch – "Luna Spa Desktop").
 class AppSidebar extends StatelessWidget {
@@ -23,13 +53,14 @@ class AppSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
-    final spaData = context.watch<SpaDataService>();
     final isAdmin = auth.isAdmin;
     final user = auth.currentUser;
 
-    final pendingRequestsCount = spaData.scheduleRequests
-        .where((r) => r.status == 'Pendiente')
-        .length;
+    // Solo se reconstruye cuando cambia la cantidad de solicitudes
+    // pendientes, no con cada cambio de la agenda.
+    final pendingRequestsCount = context.select<SpaDataService, int>(
+      (s) => s.pendingRequestCount,
+    );
 
     // El orden visual sigue el diseño; el índice conserva la pantalla original.
     final items = isAdmin
@@ -59,12 +90,7 @@ class AppSidebar extends StatelessWidget {
           ];
 
     final name = user?.name ?? 'Usuario';
-    final initials = name
-        .split(' ')
-        .where((p) => p.isNotEmpty)
-        .take(2)
-        .map((p) => p[0].toUpperCase())
-        .join();
+    final userInitials = initials(name);
 
     return Container(
       width: 220,
@@ -101,7 +127,7 @@ class AppSidebar extends StatelessWidget {
             const Divider(color: _divider, height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-              child: _userBlock(context, auth, isAdmin, name, initials),
+              child: _userBlock(context, auth, isAdmin, name, userInitials),
             ),
           ] else
             Padding(
@@ -112,7 +138,7 @@ class AppSidebar extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: _userBlock(context, auth, isAdmin, name, initials),
+                child: _userBlock(context, auth, isAdmin, name, userInitials),
               ),
             ),
         ],

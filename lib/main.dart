@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
+import 'widgets/design_scale.dart';
 import 'screens/admin/admin_shell.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/worker/worker_shell.dart';
@@ -57,7 +58,13 @@ class AuthGate extends StatelessWidget {
     }
 
     if (!auth.isAuthenticated) {
-      return const LoginScreen();
+      // El login se construyó a ~75 % del tamaño del diseño: se amplía
+      // (hasta 1,33) para que las tarjetas ocupen los 1024 px del Stitch.
+      return const DesignScale(
+        minLogicalWidth: 960,
+        maxFactor: 1.33,
+        child: LoginScreen(),
+      );
     }
 
     if (auth.isAdmin) {

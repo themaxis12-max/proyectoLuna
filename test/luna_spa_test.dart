@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:luna_spa/models/appointment_model.dart';
+import 'package:luna_spa/models/schedule_request_model.dart';
 import 'package:luna_spa/models/service_model.dart';
 import 'package:luna_spa/models/user_model.dart';
 import 'package:luna_spa/screens/auth/login_screen.dart';
 import 'package:luna_spa/services/auth_service.dart';
 import 'package:luna_spa/services/spa_data_service.dart';
 import 'package:luna_spa/widgets/status_badge.dart';
+import 'support/demo_data.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -21,6 +23,7 @@ class _TestHttpOverrides extends HttpOverrides {
 }
 
 void main() {
+  reglasDeFlujo();
   setUpAll(() async {
     HttpOverrides.global = _TestHttpOverrides();
     await initializeDateFormatting('es_ES', null);
@@ -71,7 +74,7 @@ void main() {
     test(
       'Registro de abono del 30% actualiza el saldo y estado de la cita',
       () {
-        final spaData = SpaDataService();
+        final spaData = demoSpaData();
 
         // Buscar cita de Sofía Morales
         final apt = spaData.appointments.firstWhere(
@@ -103,7 +106,7 @@ void main() {
     test(
       'Resolución de conflicto reasigna especialista y actualiza estado',
       () {
-        final spaData = SpaDataService();
+        final spaData = demoSpaData();
 
         // Solicitud de Martín Vega con conflicto
         final req = spaData.scheduleRequests.firstWhere((r) => r.hasConflict);
@@ -169,7 +172,7 @@ void main() {
                 ),
               ),
             ),
-            ChangeNotifierProvider(create: (_) => SpaDataService()),
+            ChangeNotifierProvider(create: (_) => demoSpaData()),
           ],
           child: const MaterialApp(home: LoginScreen()),
         ),
@@ -184,7 +187,7 @@ void main() {
 
   group('Luna Spa - Agenda y disponibilidad', () {
     test('Detecta choque de horario por especialista y por cabina', () {
-      final spaData = SpaDataService();
+      final spaData = demoSpaData();
       final apt = spaData.appointments.firstWhere((a) => a.id == 'apt-103');
       // Misma especialista, horario superpuesto (14:00 dura 90 min).
       expect(
@@ -220,7 +223,7 @@ void main() {
     });
 
     test('Reagendar conserva el estado de una cita sin anticipo', () {
-      final spaData = SpaDataService();
+      final spaData = demoSpaData();
       final pending = spaData.appointments.firstWhere(
         (a) => a.status == 'Pendiente',
       );
@@ -237,7 +240,7 @@ void main() {
     });
 
     test('Renombrar a una especialista mantiene sus citas', () {
-      final spaData = SpaDataService();
+      final spaData = demoSpaData();
       final martin = spaData.workers.firstWhere((w) => w.name == 'Martín Vega');
       final before = spaData.appointments
           .where((a) => a.workerName == 'Martín Vega')
@@ -262,10 +265,119 @@ void main() {
     });
 
     test('Las especialistas activas usan el mismo estado "Activo"', () {
-      final spaData = SpaDataService();
+      final spaData = demoSpaData();
       for (final w in spaData.workers) {
         expect(['Activo', 'Permiso', 'Inactivo'], contains(w.status));
       }
+    });
+  });
+}
+
+// Reglas del diseño aprobado (Stitch) que deben mantenerse.
+void reglasDeFlujo() {
+  group('Flujo de citas y permisos', () {
+    test('No se finaliza una cita con saldo pendiente', () {
+      final spa = demoSpaData();
+      final apt = spa.appointments.firstWhere(
+        (a) => a.status == 'Confirmada' && a.balanceDue > 0,
+      );
+      expect(spa.startAppointment(apt.id), isNotNull);
+      expect(spa.finishAppointment(apt.id), isNull);
+      spa.registerPayment(
+        appointmentId: apt.id,
+        amount: apt.balanceDue,
+        paymentMethod: 'Efectivo Caja',
+        type: 'Saldo Restante',
+      );
+      expect(spa.finishAppointment(apt.id), isNotNull);
+      final done = spa.appointments.firstWhere((a) => a.id == apt.id);
+      expect(done.status, 'Finalizada');
+      expect(done.startedAt, isNotNull);
+      expect(done.finishedAt, isNotNull);
+    });
+
+    test('Solo se inicia una cita confirmada', () {
+      final spa = demoSpaData();
+      final pending = spa.appointments.firstWhere(
+        (a) => a.status == 'Pendiente',
+      );
+      expect(spa.startAppointment(pending.id), isNull);
+    });
+
+    test('Un permiso aprobado de varios días bloquea la agenda', () {
+      final spa = demoSpaData();
+      final worker = spa.workers.firstWhere((w) => w.status == 'Activo');
+      final start = DateTime.now().add(const Duration(days: 20));
+      final day = DateTime(start.year, start.month, start.day);
+      spa.createScheduleRequest(
+        ScheduleRequestModel(
+          id: 'req-test',
+          workerId: worker.id,
+          workerName: worker.name,
+          workerAvatar: '',
+          workerRole: worker.roleName,
+          requestDate: day,
+          endDate: day.add(const Duration(days: 2)),
+          timeSlot: 'Jornada completa',
+          reasonCategory: 'Capacitación',
+          justification: 'Curso',
+          status: 'Pendiente',
+        ),
+      );
+      spa.approveScheduleRequest('req-test');
+      for (var i = 0; i < 3; i++) {
+        expect(
+          spa.scheduleProblem(
+            date: day.add(Duration(days: i)),
+            time: '11:00',
+            durationMinutes: 60,
+            workerName: worker.name,
+          ),
+          contains('permiso aprobado'),
+        );
+      }
+      expect(
+        spa.findApprovedLeave(
+          date: day.add(const Duration(days: 3)),
+          time: '11:00',
+          durationMinutes: 60,
+          workerName: worker.name,
+        ),
+        isNull,
+      );
+    });
+
+    test('No se agenda en fecha pasada ni fuera de la jornada', () {
+      final spa = demoSpaData();
+      final worker = spa.workers.firstWhere((w) => w.status == 'Activo');
+      final now = DateTime.now();
+      expect(
+        spa.scheduleProblem(
+          date: now.subtract(const Duration(days: 1)),
+          time: '11:00',
+          durationMinutes: 60,
+          workerName: worker.name,
+        ),
+        contains('fecha pasada'),
+      );
+      expect(
+        spa.scheduleProblem(
+          date: now.add(const Duration(days: 5)),
+          time: '23:00',
+          durationMinutes: 60,
+          workerName: worker.name,
+        ),
+        contains('fuera de la jornada'),
+      );
+    });
+
+    test('Rechazar una solicitud guarda la respuesta de administración', () {
+      final spa = demoSpaData();
+      final req = spa.scheduleRequests.firstWhere((r) => r.status == 'Pendiente');
+      spa.rejectScheduleRequest(req.id, adminResponse: 'Sin dotación ese día.');
+      final after = spa.scheduleRequests.firstWhere((r) => r.id == req.id);
+      expect(after.status, 'Rechazada');
+      expect(after.adminResponse, 'Sin dotación ese día.');
     });
   });
 }

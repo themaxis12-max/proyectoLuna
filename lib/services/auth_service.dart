@@ -82,8 +82,23 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Acceso de demostración sin conexión (chips "Acceso rápido" del login).
+  /// Solo existe en compilaciones de depuración y no abre sesión en Supabase:
+  /// sirve para revisar las pantallas mientras la base de datos no está conectada.
+  bool get demoAccessAvailable => kDebugMode;
+
+  void loginDemo({required bool admin}) {
+    if (!demoAccessAvailable) return;
+    _currentUser = admin ? UserModel.adminElena : UserModel.specialistMartin;
+    notifyListeners();
+  }
+
   Future<void> logout() async {
-    await _client.auth.signOut();
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      // Sin conexión (o en modo demostración) igual se cierra la sesión local.
+    }
     _currentUser = null;
     notifyListeners();
   }

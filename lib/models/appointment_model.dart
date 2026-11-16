@@ -20,6 +20,8 @@ class AppointmentModel {
   final String notes;
   final String? cancellationReason;
   final List<PaymentModel> payments;
+  final String? startedAt; // hora real de inicio, e.g. "10:31"
+  final String? finishedAt; // hora real de término
 
   const AppointmentModel({
     required this.id,
@@ -41,6 +43,8 @@ class AppointmentModel {
     required this.notes,
     this.cancellationReason,
     this.payments = const [],
+    this.startedAt,
+    this.finishedAt,
   });
 
   double get advanceDepositRequired => totalAmount * 0.30;
@@ -76,6 +80,8 @@ class AppointmentModel {
     String? notes,
     String? cancellationReason,
     List<PaymentModel>? payments,
+    String? startedAt,
+    String? finishedAt,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -97,6 +103,8 @@ class AppointmentModel {
       notes: notes ?? this.notes,
       cancellationReason: cancellationReason ?? this.cancellationReason,
       payments: payments ?? this.payments,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
     );
   }
 }

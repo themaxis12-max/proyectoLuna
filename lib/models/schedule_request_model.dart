@@ -14,6 +14,9 @@ class ScheduleRequestModel {
   final String? conflictingClientName;
   final String? conflictingServiceName;
   final String? reassignedWorkerName;
+  final DateTime? endDate; // último día del permiso (null = solo requestDate)
+  final DateTime? createdAt; // cuándo se envió la solicitud
+  final String? adminResponse; // respuesta de la administración
 
   const ScheduleRequestModel({
     required this.id,
@@ -31,7 +34,24 @@ class ScheduleRequestModel {
     this.conflictingClientName,
     this.conflictingServiceName,
     this.reassignedWorkerName,
+    this.endDate,
+    this.createdAt,
+    this.adminResponse,
   });
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Último día del permiso (igual al primero si es de un solo día).
+  DateTime get lastDay => _day(endDate ?? requestDate);
+
+  /// Cantidad de días que abarca el permiso.
+  int get dayCount => lastDay.difference(_day(requestDate)).inDays + 1;
+
+  /// Indica si el permiso incluye el día indicado.
+  bool coversDay(DateTime d) {
+    final x = _day(d);
+    return !x.isBefore(_day(requestDate)) && !x.isAfter(lastDay);
+  }
 
   ScheduleRequestModel copyWith({
     String? id,
@@ -49,6 +69,9 @@ class ScheduleRequestModel {
     String? conflictingClientName,
     String? conflictingServiceName,
     String? reassignedWorkerName,
+    DateTime? endDate,
+    DateTime? createdAt,
+    String? adminResponse,
   }) {
     return ScheduleRequestModel(
       id: id ?? this.id,
@@ -66,6 +89,9 @@ class ScheduleRequestModel {
       conflictingClientName: conflictingClientName ?? this.conflictingClientName,
       conflictingServiceName: conflictingServiceName ?? this.conflictingServiceName,
       reassignedWorkerName: reassignedWorkerName ?? this.reassignedWorkerName,
+      endDate: endDate ?? this.endDate,
+      createdAt: createdAt ?? this.createdAt,
+      adminResponse: adminResponse ?? this.adminResponse,
     );
   }
 }

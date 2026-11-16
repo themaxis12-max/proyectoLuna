@@ -81,11 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final spaData = context.watch<SpaDataService>();
     final auth = context.watch<AuthService>();
-    final currency = NumberFormat.currency(
-      locale: 'es_CL',
-      symbol: '\$',
-      decimalDigits: 0,
-    );
+    final currency = NumberFormat(r'$#,##0', 'es');
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -440,8 +436,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   spaData,
                                   filtered[i],
                                 ),
-                            onAdvance: (status) => spaData.updateAppointment(
-                              filtered[i].copyWith(status: status),
+                            onAdvance: (status) => _advanceAppointment(
+                              context,
+                              spaData,
+                              filtered[i],
+                              status,
                             ),
                             onCancel: () => AppointmentModals.showCancelDialog(
                               context,
@@ -1160,6 +1159,52 @@ class _AppointmentRowState extends State<_AppointmentRow> {
   }
 }
 
+/// Avanza el estado de una cita respetando la regla del anticipo: no se
+/// confirma sin el 30 % abonado (se abre el cobro) y se avisa si se finaliza
+/// con saldo pendiente.
+void _advanceAppointment(
+  BuildContext context,
+  SpaDataService spaData,
+  AppointmentModel apt,
+  String status,
+) {
+  final messenger = ScaffoldMessenger.of(context);
+  if (status == 'Confirmada' && apt.amountPaid < apt.advanceDepositRequired) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Para confirmar la cita registra primero el anticipo del 30 %.',
+        ),
+      ),
+    );
+    AppointmentModals.showPaymentDialog(context, spaData, apt);
+    return;
+  }
+  // Regla del diseño aprobado: no se finaliza con saldo pendiente; se abre
+  // el cobro para liquidarlo primero.
+  if (status == 'Finalizada' && apt.balanceDue > 0) {
+    final currency = NumberFormat(r'$#,##0', 'es');
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'No se puede finalizar una cita con saldo pendiente '
+          '(${currency.format(apt.balanceDue)}). Liquida el total primero.',
+        ),
+        backgroundColor: AppColors.error,
+      ),
+    );
+    AppointmentModals.showPaymentDialog(context, spaData, apt);
+    return;
+  }
+  if (status == 'En curso') {
+    spaData.startAppointment(apt.id);
+  } else if (status == 'Finalizada') {
+    spaData.finishAppointment(apt.id);
+  } else {
+    spaData.updateAppointment(apt.copyWith(status: status));
+  }
+}
+
 class _StatusPill extends StatelessWidget {
   const _StatusPill({required this.status});
 
@@ -1316,21 +1361,32 @@ class _UpcomingCardState extends State<_UpcomingCard> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '${_dayLabel(apt.date)} • ${apt.time}',
-                    style: _sans(8.5, color: _P.rose, weight: FontWeight.w600),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${_dayLabel(apt.date)} • ${apt.time}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _sans(
+                          8.5,
+                          color: _P.rose,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 7,

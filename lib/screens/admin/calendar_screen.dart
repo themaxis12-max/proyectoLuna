@@ -884,7 +884,7 @@ class _WeeklyView extends StatelessWidget {
         .where((a) => a.workerName == w.name && _sameDay(a.date, d))
         .toList();
     List<ScheduleRequestModel> blocksFor(WorkerModel w, DateTime d) => requests
-        .where((r) => r.workerName == w.name && _sameDay(r.requestDate, d))
+        .where((r) => r.workerName == w.name && r.coversDay(d))
         .toList();
 
     Widget dayHeader(DateTime d) {
@@ -931,6 +931,18 @@ class _WeeklyView extends StatelessWidget {
       );
     }
 
+    // La fila crece cuando un día tiene varias citas, para que ninguna
+    // quede oculta dentro de la celda.
+    double rowHeight(WorkerModel w) {
+      var most = 0;
+      for (final d in days) {
+        final n = aptsFor(w, d).length + blocksFor(w, d).length;
+        if (n > most) most = n;
+      }
+      final needed = 16.0 + most * 80 + (most > 1 ? (most - 1) * 6 : 0);
+      return needed > _rowH ? needed : _rowH;
+    }
+
     Widget workerCell(WorkerModel w) {
       final count = appointments
           .where(
@@ -942,7 +954,7 @@ class _WeeklyView extends StatelessWidget {
           .length;
       return Container(
         width: _nameCol,
-        height: _rowH,
+        height: rowHeight(w),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1010,7 +1022,7 @@ class _WeeklyView extends StatelessWidget {
       ];
       return Container(
         width: _dayCol,
-        height: _rowH,
+        height: rowHeight(w),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: isToday ? _P.pinkSoft.withValues(alpha: 0.6) : null,

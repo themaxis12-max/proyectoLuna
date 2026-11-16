@@ -9,6 +9,7 @@ import 'package:luna_spa/screens/admin/admin_shell.dart';
 import 'package:luna_spa/screens/worker/worker_shell.dart';
 import 'package:luna_spa/services/auth_service.dart';
 import 'package:luna_spa/services/spa_data_service.dart';
+import 'support/demo_data.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -142,7 +143,7 @@ void main() {
             ),
           ),
           ChangeNotifierProvider<SpaDataService>(
-            create: (_) => SpaDataService(),
+            create: (_) => demoSpaData(),
           ),
         ],
         child: const MaterialApp(home: AdminShell()),
@@ -198,7 +199,7 @@ void main() {
             ),
           ),
           ChangeNotifierProvider<SpaDataService>(
-            create: (_) => SpaDataService(),
+            create: (_) => demoSpaData(),
           ),
         ],
         child: const MaterialApp(home: WorkerShell()),
@@ -206,6 +207,59 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     for (final tab in ['Agenda', 'Solicitar horario fuera', 'Inicio']) {
+      await tester.tap(find.text(tab).first);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Error al abrir $tab');
+    }
+  });
+
+  test('La app arranca sin datos de ejemplo', () {
+    final spa = SpaDataService();
+    expect(spa.appointments, isEmpty);
+    expect(spa.clients, isEmpty);
+    expect(spa.services, isEmpty);
+    expect(spa.workers, isEmpty);
+    expect(spa.scheduleRequests, isEmpty);
+    expect(spa.staffPayments, isEmpty);
+    expect(spa.promotions, isEmpty);
+  });
+
+  testWidgets('Todas las pantallas del administrador abren sin datos', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1267, 714));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthService>(
+            create: (_) => _PreviewAuthService(
+              const UserModel(
+                id: 'admin',
+                name: 'Administrador de prueba',
+                email: 'admin@test.local',
+                role: UserRole.administradora,
+              ),
+            ),
+          ),
+          ChangeNotifierProvider<SpaDataService>(
+            create: (_) => SpaDataService(),
+          ),
+        ],
+        child: const MaterialApp(home: AdminShell()),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    for (final tab in [
+      'Citas',
+      'Agenda',
+      'Clientes',
+      'Servicios',
+      'Trabajadores',
+      'Solicitudes de horarios',
+      'Reportes',
+      'Inicio',
+    ]) {
       await tester.tap(find.text(tab).first);
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'Error al abrir $tab');

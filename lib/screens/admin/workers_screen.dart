@@ -1,350 +1,1015 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_colors.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
-import '../../widgets/app_header.dart';
-import '../../widgets/status_badge.dart';
+import '../../widgets/desktop_top_bar.dart';
 
-class WorkersScreen extends StatelessWidget {
+/// Paleta del diseño Stitch aprobado ("Trabajadores - Equipo y Horarios").
+abstract final class _P {
+  static const bg = Color(0xFFFAF7F6);
+  static const lowest = Colors.white;
+  static const low = Color(0xFFEDF4FF);
+  static const container = Color(0xFFE3EFFF);
+  static const high = Color(0xFFDCEAFB);
+  static const line = Color(0xFFEAE2E1);
+  static const primary = Color(0xFF8B4850);
+  static const secondaryContainer = Color(0xFFFDCED9);
+  static const onSecondaryContainer = Color(0xFF79555F);
+  static const tertiary = Color(0xFF55603C);
+  static const tertiaryFixed = Color(0xFFDBE8BA);
+  static const onTertiaryFixed = Color(0xFF151F03);
+  static const text = Color(0xFF0F1D29);
+  static const textVariant = Color(0xFF534344);
+  static const amber100 = Color(0xFFFEF3C7);
+  static const amber300 = Color(0xFFFCD34D);
+  static const amber900 = Color(0xFF78350F);
+}
+
+TextStyle _sans(
+  double size, {
+  Color color = _P.textVariant,
+  FontWeight weight = FontWeight.w400,
+  double? spacing,
+}) => GoogleFonts.plusJakartaSans(
+  fontSize: size,
+  color: color,
+  fontWeight: weight,
+  letterSpacing: spacing,
+);
+
+TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
+  fontSize: size,
+  color: _P.text,
+  fontWeight: FontWeight.w600,
+);
+
+TextStyle _caption({Color color = _P.textVariant}) =>
+    _sans(10, color: color, weight: FontWeight.w600, spacing: 0.4);
+
+bool _isActive(WorkerModel w) => w.status.startsWith('Activ');
+
+class WorkersScreen extends StatefulWidget {
   const WorkersScreen({super.key});
 
-  void _showWorkerDialog(
-    BuildContext context,
-    SpaDataService spaData, {
-    WorkerModel? workerToEdit,
-  }) {
-    final nameCtrl = TextEditingController(text: workerToEdit?.name ?? '');
-    final roleCtrl = TextEditingController(
-      text: workerToEdit?.roleName ?? 'Terapeuta Holística',
-    );
-    final emailCtrl = TextEditingController(text: workerToEdit?.email ?? '');
-    final phoneCtrl = TextEditingController(
-      text: workerToEdit?.phone ?? '+56 9 ',
-    );
-    final hoursCtrl = TextEditingController(
-      text: workerToEdit?.workingHours ?? '09:00 - 18:00',
-    );
-    String status = workerToEdit?.status ?? 'Activo';
+  @override
+  State<WorkersScreen> createState() => _WorkersScreenState();
+}
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          workerToEdit == null
-              ? 'Nueva Terapeuta / Especialista'
-              : 'Editar Especialista',
-          style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
+class _WorkersScreenState extends State<WorkersScreen> {
+  String _search = '';
+
+  void _toast(String message, {bool error = false}) =>
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: error ? const Color(0xFFBA1A1A) : null,
         ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      );
+
+  /// Catálogo agrupado por categoría (servicios activos de la app, más los
+  /// que el especialista ya tenga asignados).
+  Map<String, List<String>> _catalog(SpaDataService spa, Set<String> extra) {
+    final map = <String, List<String>>{};
+    for (final s in spa.services.where((s) => s.isActive)) {
+      map.putIfAbsent(s.category, () => []).add(s.name);
+    }
+    final known = map.values.expand((v) => v).toSet();
+    final others = extra.where((e) => !known.contains(e)).toList();
+    if (others.isNotEmpty) map['Otros'] = others;
+    return map;
+  }
+
+  Widget _statusBadge(bool active) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+    decoration: BoxDecoration(
+      color: active ? _P.tertiaryFixed : _P.amber100,
+      borderRadius: BorderRadius.circular(99),
+      border: active ? null : Border.all(color: _P.amber300),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CircleAvatar(
+          radius: 4,
+          backgroundColor: active ? _P.tertiary : const Color(0xFFF59E0B),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            active ? 'Activo' : 'En pausa',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _sans(
+              11,
+              color: active ? _P.onTertiaryFixed : _P.amber900,
+              weight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _initial(String name, double size, double font) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: _P.primary.withValues(alpha: 0.1),
+      shape: BoxShape.circle,
+      border: Border.all(color: _P.primary.withValues(alpha: 0.2)),
+    ),
+    child: Text(
+      name.isEmpty ? '?' : name[0].toUpperCase(),
+      style: _sans(font, color: _P.primary, weight: FontWeight.w600),
+    ),
+  );
+
+  Widget _button(
+    String label,
+    VoidCallback onTap, {
+    bool primary = true,
+    IconData? icon,
+  }) => Material(
+    color: primary ? _P.primary : Colors.transparent,
+    borderRadius: BorderRadius.circular(8),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 18, color: Colors.white),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(
+                  12,
+                  color: primary ? Colors.white : _P.text,
+                  weight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _dialogShell({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required Widget body,
+    required List<Widget> footer,
+    double maxWidth = 560,
+  }) => Dialog(
+    backgroundColor: _P.lowest,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    clipBehavior: Clip.antiAlias,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 720),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: _P.line)),
+            ),
+            child: Row(
               children: [
-                TextFormField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre y Apellidos',
+                Icon(icon, size: 22, color: _P.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: _serif(18)),
+                      if (subtitle != null) Text(subtitle, style: _caption()),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: roleCtrl,
-                  decoration: const InputDecoration(labelText: 'Cargo / Rol'),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: emailCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Correo Institucional',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: phoneCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Teléfono',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: hoursCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Jornada Horaria',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: status,
-                        items: ['Activo', 'Permiso', 'Inactivo']
-                            .map(
-                              (s) => DropdownMenuItem(value: s, child: Text(s)),
-                            )
-                            .toList(),
-                        onChanged: (val) => status = val ?? status,
-                        decoration: const InputDecoration(labelText: 'Estado'),
-                      ),
-                    ),
-                  ],
+                IconButton(
+                  icon: const Icon(Icons.close, size: 20),
+                  color: _P.textVariant,
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar'),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: body,
+            ),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: _P.line)),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: footer,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
-              if (workerToEdit == null) {
-                final newWorker = WorkerModel(
-                  id: 'w-${DateTime.now().millisecondsSinceEpoch}',
-                  name: nameCtrl.text.trim(),
-                  roleName: roleCtrl.text.trim(),
-                  email: emailCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                  avatarUrl:
-                      'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
-                  status: status,
-                  workingHours: hoursCtrl.text.trim(),
-                  specialties: ['Masajes', 'Rituales'],
-                  assignedAppointmentsCount: 0,
-                );
-                spaData.addWorker(newWorker);
-              } else {
-                final updated = workerToEdit.copyWith(
-                  name: nameCtrl.text.trim(),
-                  roleName: roleCtrl.text.trim(),
-                  email: emailCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                  status: status,
-                  workingHours: hoursCtrl.text.trim(),
-                );
-                spaData.updateWorker(updated);
+  /// Lista de servicios con casillas, agrupada por categoría.
+  Widget _checklist(
+    Map<String, List<String>> catalog,
+    Set<String> selected,
+    String filter,
+    StateSetter setModal,
+  ) {
+    final q = filter.trim().toLowerCase();
+    final groups = <Widget>[];
+    catalog.forEach((category, services) {
+      final visible = services
+          .where((s) => q.isEmpty || s.toLowerCase().contains(q))
+          .toList();
+      if (visible.isEmpty) return;
+      groups.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 2),
+          child: Text(category.toUpperCase(), style: _caption(color: _P.primary)),
+        ),
+      );
+      for (final s in visible) {
+        groups.add(
+          InkWell(
+            onTap: () => setModal(
+              () => selected.contains(s) ? selected.remove(s) : selected.add(s),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Icon(
+                    selected.contains(s)
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                    size: 18,
+                    color: selected.contains(s) ? _P.primary : _P.textVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(s, style: _sans(13, color: _P.text))),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    });
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: _P.low.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _P.line),
+      ),
+      child: groups.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text('No hay servicios que coincidan.', style: _sans(13)),
+            )
+          : ListView(shrinkWrap: true, children: groups),
+    );
+  }
+
+  Widget _link(String label, VoidCallback onTap) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Text(
+        label,
+        style: _sans(11, color: _P.primary, weight: FontWeight.w600),
+      ),
+    ),
+  );
+
+  InputDecoration _deco(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: _sans(13),
+    isDense: true,
+    filled: true,
+    fillColor: _P.low,
+    hoverColor: Colors.transparent,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: const BorderSide(color: _P.primary),
+    ),
+  );
+
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Text(text, style: _sans(11, weight: FontWeight.w600, spacing: 0.3)),
+  );
+
+  // ---- Diálogos -----------------------------------------------------------
+
+  void _openForm(SpaDataService spa, {WorkerModel? editing}) {
+    final name = TextEditingController(text: editing?.name ?? '');
+    final role = TextEditingController(text: editing?.roleName ?? '');
+    final schedule = TextEditingController(
+      text: editing?.workingHours ?? 'Mañana (09:00 - 15:00)',
+    );
+    var status = editing == null || _isActive(editing) ? 'Activo' : 'En pausa';
+    final selected = {...?editing?.specialties};
+    final catalog = _catalog(spa, selected);
+    var filter = '';
+
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xFF25323E).withValues(alpha: 0.4),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => _dialogShell(
+          icon: Icons.badge_outlined,
+          title: 'Ficha de Especialista',
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _label('Nombre Completo *'),
+              TextField(
+                controller: name,
+                style: _sans(13, color: _P.text),
+                decoration: _deco('Ej. Martín Vega'),
+              ),
+              const SizedBox(height: 12),
+              _label('Especialidad *'),
+              TextField(
+                controller: role,
+                style: _sans(13, color: _P.text),
+                decoration: _deco('Ej. Masoterapeuta & Kinesiología'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _label('Jornada / Horario'),
+                        TextField(
+                          controller: schedule,
+                          style: _sans(13, color: _P.text),
+                          decoration: _deco('Ej. Mañana (09:00 - 15:00)'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _label('Estado del Profesional'),
+                        DropdownButtonFormField<String>(
+                          initialValue: status,
+                          isExpanded: true,
+                          decoration: _deco(''),
+                          style: _sans(13, color: _P.text),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'Activo',
+                              child: Text('Activo'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'En pausa',
+                              child: Text('En pausa'),
+                            ),
+                          ],
+                          onChanged: (v) => status = v ?? status,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _label('Servicios Autorizados *')),
+                  Text('${selected.length} seleccionados', style: _caption()),
+                ],
+              ),
+              TextField(
+                onChanged: (v) => setModal(() => filter = v),
+                style: _sans(13, color: _P.text),
+                decoration: _deco('Filtrar servicios por nombre...'),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _link('Seleccionar filtrados', () {
+                    final q = filter.trim().toLowerCase();
+                    setModal(
+                      () => selected.addAll(
+                        catalog.values
+                            .expand((v) => v)
+                            .where((s) => q.isEmpty || s.toLowerCase().contains(q)),
+                      ),
+                    );
+                  }),
+                  const SizedBox(width: 8),
+                  _link('Limpiar selección', () => setModal(selected.clear)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _checklist(catalog, selected, filter, setModal),
+            ],
+          ),
+          footer: [
+            _button('Cancelar', () => Navigator.of(ctx).pop(), primary: false),
+            _button('Guardar Especialista', () {
+              final n = name.text.trim();
+              final r = role.text.trim();
+              if (n.isEmpty || r.isEmpty) {
+                _toast('Por favor completa los campos requeridos', error: true);
+                return;
               }
-
+              if (selected.isEmpty) {
+                _toast(
+                  'Debe seleccionar al menos un servicio autorizado.',
+                  error: true,
+                );
+                return;
+              }
+              if (editing == null) {
+                spa.addWorker(
+                  WorkerModel(
+                    id: 'w-${DateTime.now().millisecondsSinceEpoch}',
+                    name: n,
+                    roleName: r,
+                    email: '',
+                    phone: '',
+                    avatarUrl:
+                        'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
+                    status: status,
+                    workingHours: schedule.text.trim(),
+                    specialties: selected.toList(),
+                  ),
+                );
+              } else {
+                spa.updateWorker(
+                  editing.copyWith(
+                    name: n,
+                    roleName: r,
+                    status: status,
+                    workingHours: schedule.text.trim(),
+                    specialties: selected.toList(),
+                  ),
+                );
+              }
               Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Especialista guardada correctamente.'),
-                  backgroundColor: AppColors.tertiary,
-                ),
+              _toast(
+                editing == null
+                    ? 'Especialista registrado con éxito'
+                    : 'Especialista actualizado correctamente',
               );
-            },
-            child: const Text('Guardar'),
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openDetails(SpaDataService spa, WorkerModel w) {
+    final active = _isActive(w);
+    final catalog = _catalog(spa, w.specialties.toSet());
+    final groups = <Widget>[];
+    catalog.forEach((category, services) {
+      final mine = services.where(w.specialties.contains).toList();
+      if (mine.isEmpty) return;
+      groups.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(
+            '${category.toUpperCase()} (${mine.length})',
+            style: _caption(color: _P.primary),
+          ),
+        ),
+      );
+      groups.add(
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [for (final s in mine) _chip(s)],
+        ),
+      );
+    });
+    Widget info(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: _sans(11)),
+          Text(
+            value,
+            style: _sans(13, color: _P.text, weight: FontWeight.w500),
+          ),
+        ],
+      ),
+    );
+
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xFF25323E).withValues(alpha: 0.4),
+      builder: (ctx) => _dialogShell(
+        icon: Icons.account_box_outlined,
+        title: 'Ficha Completa del Especialista',
+        maxWidth: 520,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                _initial(w.name, 48, 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        w.name,
+                        style: _sans(15, color: _P.text, weight: FontWeight.w600),
+                      ),
+                      Text(w.roleName, style: _sans(13)),
+                    ],
+                  ),
+                ),
+                _statusBadge(active),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _P.low.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _P.line),
+              ),
+              child: Row(
+                children: [
+                  info(
+                    'Jornada / Horario:',
+                    w.workingHours.isEmpty ? 'No especificada' : w.workingHours,
+                  ),
+                  info(
+                    'Total Servicios:',
+                    '${w.specialties.length} autorizados',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Servicios Autorizados por Categoría',
+              style: _sans(12, color: _P.text, weight: FontWeight.w600),
+            ),
+            if (groups.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Sin servicios registrados', style: _sans(13)),
+              ),
+            ...groups,
+          ],
+        ),
+        footer: [_button('Cerrar', () => Navigator.of(ctx).pop())],
+      ),
+    );
+  }
+
+  void _openQuickServices(SpaDataService spa, WorkerModel w) {
+    final selected = w.specialties.toSet();
+    final catalog = _catalog(spa, selected);
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xFF25323E).withValues(alpha: 0.4),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => _dialogShell(
+          icon: Icons.spa_outlined,
+          title: 'Gestionar Servicios Autorizados',
+          subtitle: '${w.name} — ${w.roleName}',
+          maxWidth: 520,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${selected.length} seleccionados',
+                      style: _sans(12, color: _P.text, weight: FontWeight.w600),
+                    ),
+                  ),
+                  _link(
+                    'Marcar todos',
+                    () => setModal(
+                      () => selected.addAll(catalog.values.expand((v) => v)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _link('Desmarcar todos', () => setModal(selected.clear)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _checklist(catalog, selected, '', setModal),
+            ],
+          ),
+          footer: [
+            _button('Cancelar', () => Navigator.of(ctx).pop(), primary: false),
+            _button('Guardar Autorizaciones', () {
+              if (selected.isEmpty) {
+                _toast(
+                  'Debe seleccionar al menos un servicio autorizado.',
+                  error: true,
+                );
+                return;
+              }
+              spa.updateWorker(w.copyWith(specialties: selected.toList()));
+              Navigator.of(ctx).pop();
+              _toast('Servicios autorizados actualizados');
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _toggleStatus(SpaDataService spa, WorkerModel w) {
+    final next = _isActive(w) ? 'En pausa' : 'Activo';
+    spa.updateWorker(w.copyWith(status: next));
+    _toast('${w.name} ahora está $next.');
+  }
+
+  // ---- Construcción -------------------------------------------------------
+
+  Widget _chip(String text, {bool more = false}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: more ? _P.secondaryContainer : _P.container,
+      borderRadius: BorderRadius.circular(4),
+      border: more ? null : Border.all(color: _P.high),
+    ),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: _sans(
+        11,
+        color: more ? _P.onSecondaryContainer : _P.text,
+        weight: FontWeight.w500,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final spa = context.watch<SpaDataService>();
+    final all = spa.workers;
+    final activeCount = all.where(_isActive).length;
+    final q = _search.trim().toLowerCase();
+    final rows = all
+        .where(
+          (w) =>
+              q.isEmpty ||
+              w.name.toLowerCase().contains(q) ||
+              w.roleName.toLowerCase().contains(q),
+        )
+        .toList();
+
+    return Container(
+      color: _P.bg,
+      child: Column(
+        children: [
+          const DesktopTopBar(),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      children: [
+                        Text('Equipo y Especialistas', style: _serif(18)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _P.high,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            '$activeCount activos',
+                            style: _sans(11, weight: FontWeight.w500),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        SizedBox(
+                          width: 260,
+                          height: 36,
+                          child: TextField(
+                            onChanged: (v) => setState(() => _search = v),
+                            style: _sans(13, color: _P.text),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: _P.lowest,
+                              hoverColor: Colors.transparent,
+                              contentPadding: EdgeInsets.zero,
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                size: 18,
+                                color: _P.textVariant,
+                              ),
+                              hintText: 'Buscar especialista o rol...',
+                              hintStyle: _sans(13),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(color: _P.line),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(color: _P.line),
+                              ),
+                            ),
+                          ),
+                        ),
+                        _button(
+                          '+ Registrar trabajador',
+                          () => _openForm(spa),
+                          icon: Icons.person_add_alt,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1, color: _P.line),
+                const SizedBox(height: 14),
+                _table(spa, rows),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final spaData = context.watch<SpaDataService>();
-
-    return Column(
-      children: [
-        AppHeader(
-          title: 'Equipo & Horarios',
-          subtitle:
-              'Directorio de especialistas, competencias y turnos de atención',
-          actions: [
-            ElevatedButton.icon(
-              icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-              label: const Text('Nueva Especialista'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-              ),
-              onPressed: () => _showWorkerDialog(context, spaData),
+  Widget _table(SpaDataService spa, List<WorkerModel> rows) {
+    const cols = [
+      ('Especialista', 6),
+      ('Especialidad', 5),
+      ('Jornada', 5),
+      ('Servicios autorizados', 6),
+      ('Estado', 3),
+      ('Acciones', 2),
+    ];
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _P.lowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _P.line),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: _P.low.withValues(alpha: 0.6),
+              border: const Border(bottom: BorderSide(color: _P.line)),
             ),
-          ],
-        ),
-
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 18,
-                    mainAxisSpacing: 18,
-                    mainAxisExtent: 250,
+                for (var i = 0; i < cols.length; i++)
+                  Expanded(
+                    flex: cols[i].$2,
+                    child: Text(
+                      cols[i].$1.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: i == cols.length - 1
+                          ? TextAlign.right
+                          : TextAlign.left,
+                      style: _caption(),
+                    ),
                   ),
-                  itemCount: spaData.workers.length,
-                  itemBuilder: (context, index) {
-                    final worker = spaData.workers[index];
-                    return Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+              ],
+            ),
+          ),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(28),
+              child: Text(
+                'No se encontraron especialistas con ese criterio.',
+                style: _sans(13),
+              ),
+            ),
+          for (var r = 0; r < rows.length; r++) ...[
+            if (r > 0) const Divider(height: 1, color: _P.line),
+            _row(spa, rows[r]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(SpaDataService spa, WorkerModel w) {
+    final active = _isActive(w);
+    final services = w.specialties;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 6,
+            child: Row(
+              children: [
+                _initial(w.name, 36, 15),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        w.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _sans(15, color: _P.text, weight: FontWeight.w600),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 26,
-                                child: Text(
-                                  worker.name.isEmpty ? 'T' : worker.name[0],
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      worker.name,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                    Text(
-                                      worker.roleName,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 12,
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              StatusBadge(label: worker.status),
-                            ],
-                          ),
-                          const Divider(height: 24),
-
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.access_time,
-                                size: 15,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'Jornada: ${worker.workingHours}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${worker.assignedAppointmentsCount} citas hoy',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.tertiary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.phone_outlined,
-                                size: 15,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                worker.phone,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12.5,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              const Icon(
-                                Icons.email_outlined,
-                                size: 15,
-                                color: AppColors.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  worker.email,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-
-                          Wrap(
-                            spacing: 6,
-                            children: worker.specialties.map((spec) {
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: Text(
-                                  spec,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
+                      Text(
+                        w.roleName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _caption(),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ],
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(w.roleName, style: _sans(13)),
+            ),
+          ),
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(w.workingHours, style: _sans(13, color: _P.text)),
+            ),
+          ),
+          Expanded(
+            flex: 6,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final s in services.take(2)) _chip(s),
+                  if (services.length > 2)
+                    _chip('+${services.length - 2}', more: true),
+                  if (services.isEmpty) Text('—', style: _sans(13)),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _statusBadge(active),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                Tooltip(
+                  message: 'Editar especialista',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _openForm(spa, editing: w),
+                    child: const Padding(
+                      padding: EdgeInsets.all(5),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: _P.textVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Más opciones',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 230),
+                  color: _P.lowest,
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'ver':
+                        _openDetails(spa, w);
+                      case 'editar':
+                        _openForm(spa, editing: w);
+                      case 'servicios':
+                        _openQuickServices(spa, w);
+                      case 'estado':
+                        _toggleStatus(spa, w);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    _menuItem('ver', Icons.visibility_outlined, 'Ver detalles'),
+                    _menuItem('editar', Icons.edit_outlined, 'Editar trabajador'),
+                    _menuItem(
+                      'servicios',
+                      Icons.spa_outlined,
+                      'Gestionar servicios autorizados',
+                    ),
+                    const PopupMenuDivider(),
+                    _menuItem(
+                      'estado',
+                      active
+                          ? Icons.pause_circle_outline
+                          : Icons.play_circle_outline,
+                      active ? 'Cambiar a En pausa' : 'Cambiar a Activo',
+                      color: active ? const Color(0xFF92400E) : _P.tertiary,
+                    ),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.all(5),
+                    child: Icon(
+                      Icons.more_vert,
+                      size: 18,
+                      color: _P.textVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
+
+  PopupMenuItem<String> _menuItem(
+    String value,
+    IconData icon,
+    String label, {
+    Color? color,
+  }) => PopupMenuItem(
+    value: value,
+    height: 38,
+    child: Row(
+      children: [
+        Icon(icon, size: 16, color: color ?? _P.primary),
+        const SizedBox(width: 10),
+        Text(label, style: _sans(13, color: color ?? _P.text)),
+      ],
+    ),
+  );
 }

@@ -71,7 +71,7 @@ class WorkerHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final spaData = context.watch<SpaDataService>();
-    final workerName = auth.currentUser?.name ?? 'Martín Vega';
+    final workerName = auth.currentUser?.name ?? '';
 
     final now = DateTime.now();
     final appointments =
@@ -200,9 +200,13 @@ class WorkerHomeScreen extends StatelessWidget {
                         style: _serif(18, weight: FontWeight.w600),
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        'sesiones programadas',
-                        style: _sans(9.5, color: _P.text),
+                      Flexible(
+                        child: Text(
+                          'sesiones programadas',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sans(9.5, color: _P.text),
+                        ),
                       ),
                     ],
                   ),
@@ -328,9 +332,13 @@ class WorkerHomeScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        'SERVICIOS COMPLETADOS',
-                        style: _sans(8, color: _P.text, spacing: 0.4),
+                      Flexible(
+                        child: Text(
+                          'SERVICIOS COMPLETADOS',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sans(8, color: _P.text, spacing: 0.4),
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Text(
@@ -463,8 +471,25 @@ class WorkerHomeScreen extends StatelessWidget {
         apt: apt,
         turn: turn,
         onStatusChange: (status) {
-          spaData.updateAppointment(apt.copyWith(status: status));
+          // Mismas reglas que la agenda: se registra la hora real y no se
+          // finaliza con saldo pendiente.
+          final messenger = ScaffoldMessenger.of(context);
           Navigator.of(ctx).pop();
+          if (status == 'En curso') {
+            spaData.startAppointment(apt.id);
+          } else if (status == 'Finalizada') {
+            if (spaData.finishAppointment(apt.id) == null) {
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'No se puede finalizar la atención: existe un saldo pendiente. Registra el pago desde la Agenda para continuar.',
+                  ),
+                ),
+              );
+            }
+          } else {
+            spaData.updateAppointment(apt.copyWith(status: status));
+          }
         },
       ),
       transitionBuilder: (ctx, animation, _, child) {

@@ -29,7 +29,11 @@ TextStyle _serif({
   double size = 16,
   FontWeight weight = FontWeight.w500,
   Color color = _LoginPalette.text,
-}) => GoogleFonts.newsreader(fontSize: size, fontWeight: weight, color: color);
+}) => GoogleFonts.playfairDisplay(
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+);
 
 TextStyle _sans({
   double size = 12,
@@ -78,7 +82,17 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await context.read<AuthService>().login(email: email, password: password);
     } on AuthException catch (error) {
-      if (mounted) setState(() => _errorMessage = error.message);
+      // Sin red o servidor inexistente: mensaje claro en vez del error técnico.
+      final offline =
+          error.message.contains('SocketException') ||
+          error.message.contains('Failed host lookup');
+      if (mounted) {
+        setState(
+          () => _errorMessage = offline
+              ? 'No se pudo conectar con el servidor de Luna Spa. Revisa tu conexión a internet e intenta de nuevo.'
+              : error.message,
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(
@@ -88,6 +102,21 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  /// Chips de "Acceso rápido para demostración": en depuración entran sin
+  /// conexión (la app queda vacía hasta conectar la base de datos); en producción solo rellenan el correo.
+  void _quickAccess({required bool admin}) {
+    final auth = context.read<AuthService>();
+    if (auth.demoAccessAvailable) {
+      auth.loginDemo(admin: admin);
+    } else {
+      setState(
+        () => _emailController.text = admin
+            ? 'admin@lunaspa.cl'
+            : 'm.vega@lunaspa.cl',
+      );
     }
   }
 
@@ -114,10 +143,11 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 36, 24, 20),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 740),
+                  // 770 × 1,33 ≈ 1024 px, el ancho de las tarjetas del diseño.
+                  constraints: const BoxConstraints(maxWidth: 770),
                   child: Column(
                     children: [
                       const _BrandHeader(),
@@ -150,7 +180,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
-            const _BottomFooter(),
           ],
         ),
       ),
@@ -481,14 +510,12 @@ class _LoginScreenState extends State<LoginScreen> {
               _QuickChip(
                 icon: Icons.shield_outlined,
                 label: 'Elena Morales (Admin)',
-                onTap: () =>
-                    setState(() => _emailController.text = 'admin@lunaspa.cl'),
+                onTap: () => _quickAccess(admin: true),
               ),
               _QuickChip(
                 icon: Icons.self_improvement,
                 label: 'Martín Vega (Terapeuta)',
-                onTap: () =>
-                    setState(() => _emailController.text = 'm.vega@lunaspa.cl'),
+                onTap: () => _quickAccess(admin: false),
               ),
             ],
           ),
@@ -521,12 +548,60 @@ class _BrandHeader extends StatelessWidget {
 
     return Column(
       children: [
+        // "● ESCRITORIO V2.6 • CONEXIÓN LOCAL SEGURA • 🔒 TLS 1.3"
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: _LoginPalette.blueChip,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: _LoginPalette.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                'ESCRITORIO V2.6 • CONEXIÓN LOCAL SEGURA',
+                style: _sans(
+                  size: 8.5,
+                  weight: FontWeight.w500,
+                  color: _LoginPalette.text,
+                  spacing: 0.3,
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                width: 3,
+                height: 3,
+                decoration: const BoxDecoration(
+                  color: Colors.black26,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const Icon(
+                Icons.lock_outline,
+                size: 9,
+                color: _LoginPalette.textSoft,
+              ),
+              const SizedBox(width: 3),
+              Text('TLS 1.3', style: _sans(size: 8.5)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 color: _LoginPalette.rose,
                 borderRadius: BorderRadius.circular(8),
@@ -562,7 +637,7 @@ class _BrandHeader extends StatelessWidget {
         Text(
           '${_greeting(now.hour)}, Bienvenida a Luna Spa',
           textAlign: TextAlign.center,
-          style: _serif(size: 17),
+          style: _serif(size: 15),
         ),
         const SizedBox(height: 6),
         ConstrainedBox(
@@ -660,9 +735,23 @@ class _RoleSelection extends StatelessWidget {
     return Column(
       children: [
         Text(
+          'PASO 1 DE 2 • IDENTIFICACIÓN',
+          style: _sans(
+            size: 7.5,
+            weight: FontWeight.w600,
+            color: _LoginPalette.rose,
+            spacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
           '¿Cómo deseas ingresar hoy?',
           textAlign: TextAlign.center,
-          style: _serif(size: 24, weight: FontWeight.w700, color: Colors.black),
+          style: _serif(
+            size: 19.5,
+            weight: FontWeight.w700,
+            color: _LoginPalette.text,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -1124,6 +1213,7 @@ class _StatusBar extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 24,
         runSpacing: 6,
         children: [
           // Wrap: en ventanas angostas baja de línea en vez de desbordarse.
@@ -1140,7 +1230,7 @@ class _StatusBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              labeled('Base de datos:', 'Supabase Cloud • Sincronizado'),
+              labeled('Base de datos:', 'Supabase'),
               separator(),
               const Icon(
                 Icons.desktop_windows_outlined,
@@ -1179,36 +1269,3 @@ class _StatusBar extends StatelessWidget {
   }
 }
 
-class _BottomFooter extends StatelessWidget {
-  const _BottomFooter();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = _sans(size: 8.5, color: _LoginPalette.textSoft);
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Luna Spa Desktop Native Client • Encrypted TLS 1.3 Offline Cache Active',
-              style: style,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const Icon(
-            Icons.shield_outlined,
-            size: 10,
-            color: _LoginPalette.textSoft,
-          ),
-          const SizedBox(width: 4),
-          Text('Station SEC-04', style: style),
-          const SizedBox(width: 14),
-          Text('Sanctuary Terminal 01', style: style),
-        ],
-      ),
-    );
-  }
-}

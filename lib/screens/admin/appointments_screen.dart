@@ -75,7 +75,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final all = spa.appointments.toList()
       ..sort((a, b) {
         final c = a.date.compareTo(b.date);
-        return c != 0 ? c : a.time.compareTo(b.time);
+        return c != 0
+            ? c
+            : (SpaDataService.parseMinutes(a.time) ?? 0).compareTo(
+                SpaDataService.parseMinutes(b.time) ?? 0,
+              );
       });
 
     final confirmed = all
@@ -94,9 +98,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     if (all.isNotEmpty) {
       final first = all.first.date, last = all.last.date;
       final month = capFirst(DateFormat('MMMM', 'es_ES').format(last));
-      range = first.day == last.day && first.month == last.month
+      final sameMonth =
+          first.month == last.month && first.year == last.year;
+      range = sameMonth && first.day == last.day
           ? 'Jornada ${first.day} $month'
-          : first.month == last.month
+          : sameMonth
           ? 'Jornada ${first.day} - ${last.day} $month'
           : 'Jornada ${_shortDate(first)} - ${_shortDate(last)}';
     }
@@ -665,7 +671,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     Widget Function(String, {Color color, FontWeight? weight}) text,
   ) {
     final cancelled = a.status == 'Cancelada';
-    final open = a.status == 'Pendiente' || a.status == 'Confirmada';
+    // Como en el diseño: una cita cerrada no se edita ni se reagenda.
+    final closed = cancelled || a.status == 'Finalizada';
     return InkWell(
       onTap: () => AppointmentModals.showAppointmentDetail(context, spa, a),
       child: Padding(
@@ -713,11 +720,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       a,
                     ),
                   ),
-                  // Solo se reagendan citas que aún no comienzan.
                   _action(
                     Icons.edit_calendar_outlined,
                     'Reagendar',
-                    open
+                    !closed
                         ? () => AppointmentModals.showRescheduleDialog(
                             context,
                             spa,
@@ -728,7 +734,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   _action(
                     Icons.edit_outlined,
                     'Editar cita',
-                    cancelled
+                    closed
                         ? null
                         : () => showAppointmentFormDialog(
                             context,

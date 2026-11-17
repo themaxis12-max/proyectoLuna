@@ -100,13 +100,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     super.dispose();
   }
 
-  DateTime get _weekStart => _date.subtract(Duration(days: _date.weekday - 1));
+  DateTime get _weekStart => DateUtils.addDaysToDate(_date, 1 - _date.weekday);
 
   void _move(int dir) {
     setState(() {
       _date = switch (_view) {
-        _View.daily => _date.add(Duration(days: dir)),
-        _View.weekly => _date.add(Duration(days: 7 * dir)),
+        _View.daily => DateUtils.addDaysToDate(_date, dir),
+        _View.weekly => DateUtils.addDaysToDate(_date, 7 * dir),
         _View.monthly => DateTime(_date.year, _date.month + dir, 1),
       };
     });
@@ -120,7 +120,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         );
       case _View.weekly:
         final start = _weekStart;
-        final end = start.add(const Duration(days: 6));
+        final end = DateUtils.addDaysToDate(start, 6);
         String fmt(DateTime d) =>
             capWords(DateFormat('d MMM', 'es_ES').format(d)).replaceAll('.', '');
         return 'Semana ${fmt(start)} - ${fmt(end)} ${end.year}';
@@ -853,7 +853,7 @@ class _WeeklyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    final days = List.generate(7, (i) => DateUtils.addDaysToDate(weekStart, i));
     final today = DateUtils.dateOnly(DateTime.now());
     final weekEnd = days.last;
 
@@ -1139,6 +1139,21 @@ class _DailyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final dayApts = appointments.where((a) => DateUtils.isSameDay(a.date, date)).toList();
 
+    // Horas de la grilla: la jornada base, ampliada si hay citas que
+    // empiezan antes o después.
+    final base = [
+      for (final h in hours) ?SpaDataService.parseMinutes(h),
+    ].map((m) => m ~/ 60);
+    var firstHour = base.isEmpty ? 9 : base.reduce((a, b) => a < b ? a : b);
+    var lastHour = base.isEmpty ? 18 : base.reduce((a, b) => a > b ? a : b);
+    for (final a in dayApts) {
+      final m = SpaDataService.parseMinutes(a.time);
+      if (m == null) continue;
+      if (m ~/ 60 < firstHour) firstHour = m ~/ 60;
+      if (m ~/ 60 > lastHour) lastHour = m ~/ 60;
+    }
+    final rowHours = [for (var h = firstHour; h <= lastHour; h++) h];
+
     Widget cell(Widget child, {double? width, bool first = false}) {
       final box = Container(
         padding: const EdgeInsets.all(5),
@@ -1216,44 +1231,80 @@ class _DailyView extends StatelessWidget {
                 ],
               ),
             ),
-            for (final h in hours)
-              Container(
-                height: 80,
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: _P.line)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    cell(
-                      Center(
-                        child: Text(
-                          h,
-                          style: _sans(9.5, weight: FontWeight.w600),
-                        ),
-                      ),
-                      width: 62,
-                      first: true,
-                    ),
+            for (final h in rowHours)
+              Builder(
+                builder: (_) {
+                  // Todas las citas que empiezan en esta hora, por
+                  // especialista; la fila crece si alguna tiene varias.
+                  final perWorker = [
                     for (final w in workers)
-                      cell(
-                        Builder(
-                          builder: (_) {
-                            final match = dayApts.where(
-                              (a) =>
-                                  a.workerName == w.name &&
-                                  a.time.startsWith(h.substring(0, 2)),
-                            );
-                            if (match.isEmpty) {
-                              return const _EmptySlot(label: 'Disponible');
-                            }
-                            final a = match.first;
-                            return _AptCard(apt: a, onTap: () => onOpen(a));
-                          },
+                      dayApts
+                          .where(
+                            (a) =>
+                                a.workerName == w.name &&
+                                SpaDataService.parseMinutes(a.time) != null &&
+                                SpaDataService.parseMinutes(a.time)! ~/ 60 ==
+                                    h,
+                          )
+                          .toList(),
+                  ];
+                  final slots = perWorker.fold(
+                    1,
+                    (m, l) => l.length > m ? l.length : m,
+                  );
+                  return Container(
+                    height: 80.0 * slots,
+                    decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: _P.line)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        cell(
+                          Center(
+                            child: Text(
+                              formatHm(h * 60),
+                              style: _sans(9.5, weight: FontWeight.w600),
+                            ),
+                          ),
+                          width: 62,
+                          first: true,
                         ),
-                      ),
-                  ],
-                ),
+                        for (final match in perWorker)
+                          cell(
+                            match.isEmpty
+                                ? const _EmptySlot(label: 'Disponible')
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (var i = 0; i < match.length; i++)
+                                        Expanded(
+                                          child: Padding(
+                                            padding: EdgeInsets.only(
+                                              top: i == 0 ? 0 : 5,
+                                            ),
+                                            child: _AptCard(
+                                              apt: match[i],
+                                              onTap: () => onOpen(match[i]),
+                                            ),
+                                          ),
+                                        ),
+                                      // Mantiene la altura de cada tarjeta
+                                      // cuando otra columna tiene más citas.
+                                      for (
+                                        var i = match.length;
+                                        i < slots;
+                                        i++
+                                      )
+                                        const Spacer(),
+                                    ],
+                                  ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
           ],
         ),

@@ -43,7 +43,7 @@ void main() {
         );
 
         // 45.000 * 0.30 = 13.500
-        expect(service.advanceDeposit30, 13500);
+        expect(AppointmentModel.depositFor(service.price), 13500);
 
         final apt = AppointmentModel(
           id: 'apt-test',
@@ -67,7 +67,7 @@ void main() {
 
         expect(apt.depositRequired, 13500);
         expect(apt.balanceDue, 45000);
-        expect(apt.paymentStatus, 'Pendiente');
+        expect(apt.meetsDeposit, isFalse);
       },
     );
 
@@ -83,7 +83,7 @@ void main() {
         expect(apt.totalAmount, 75000);
         expect(apt.depositRequired, 22500);
         expect(apt.amountPaid, 22500);
-        expect(apt.paymentStatus, 'Anticipo 30%');
+        expect(apt.meetsDeposit, isTrue);
         expect(apt.balanceDue, 52500);
 
         // Registrar pago del saldo restante
@@ -99,7 +99,7 @@ void main() {
         );
         expect(updatedApt.amountPaid, 75000);
         expect(updatedApt.balanceDue, 0);
-        expect(updatedApt.paymentStatus, 'Pagado');
+        expect(updatedApt.meetsDeposit, isTrue);
       },
     );
 

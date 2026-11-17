@@ -83,7 +83,7 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  String _period = 'hoy'; // 'hoy' | 'semana' | 'mes'
+  String _period = 'mes'; // 'hoy' | 'semana' | 'mes' (el diseño abre en mes)
   String _statusFilter = 'todas';
   String _search = '';
 
@@ -91,9 +91,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   void _openStaffPayment(SpaDataService spa) {
     final workers = spa.workers;
-    if (workers.isEmpty) return;
+    if (workers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No hay especialistas registradas. Agrega una en Trabajadores para registrar pagos.',
+          ),
+        ),
+      );
+      return;
+    }
     var worker = workers.first.name;
     var method = 'Transferencia';
+    // Los controladores no se liberan a mano: hacerlo al cerrar puede
+    // ocurrir mientras el diálogo aún anima su salida (los recoge el GC).
     final amountCtrl = TextEditingController();
     final conceptCtrl = TextEditingController();
 
@@ -315,10 +326,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
       ),
-    ).whenComplete(() {
-      amountCtrl.dispose();
-      conceptCtrl.dispose();
-    });
+    );
   }
 
   // ---- Construcción -------------------------------------------------------
@@ -330,16 +338,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // Periodo elegido: [desde, hasta) en días completos.
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final weekStart = today.subtract(Duration(days: today.weekday - 1));
+    final weekStart = DateUtils.addDaysToDate(today, 1 - today.weekday);
     final (from, to) = switch (_period) {
-      'semana' => (weekStart, weekStart.add(const Duration(days: 7))),
+      'semana' => (weekStart, DateUtils.addDaysToDate(weekStart, 7)),
       'mes' => (
         DateTime(today.year, today.month, 1),
         DateTime(today.year, today.month + 1, 1),
       ),
-      _ => (today, today.add(const Duration(days: 1))),
+      _ => (today, DateUtils.addDaysToDate(today, 1)),
     };
-    final last = to.subtract(const Duration(days: 1));
+    final last = DateUtils.addDaysToDate(to, -1);
     bool inPeriod(DateTime d) => !d.isBefore(from) && d.isBefore(to);
     String long(DateTime d) =>
         capWords(_longDateFormat.format(d));
@@ -364,25 +372,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final received = active.fold(0.0, (s, a) => s + a.amountPaid);
     final balance = active.fold(0.0, (s, a) => s + a.balanceDue);
 
-    // Caja: dinero efectivamente recibido dentro del periodo.
-    final payments = spa.appointments
-        .expand((a) => a.payments)
-        .where((p) => inPeriod(p.date))
-        .toList();
+    // Caja (regla del diseño): "Ingresos", "Dinero recibido" y el desglose
+    // por medio de pago salen de lo mismo: lo pagado en las citas vigentes
+    // cuya fecha cae en el periodo. Lo que no es efectivo ni transferencia
+    // (o no tiene medio registrado) se cuenta como tarjeta.
+    final payments = active.expand((a) => a.payments).toList();
     double byMethod(bool Function(String) test) => payments
         .where((p) => test(p.paymentMethod.toLowerCase()))
         .fold(0.0, (s, p) => s + p.amount);
     final cash = byMethod((m) => m.contains('efectivo'));
     final transfer = byMethod((m) => m.contains('transfer'));
-    final income = payments.fold(0.0, (s, p) => s + p.amount);
+    final income = received;
     final card = income - cash - transfer;
 
     final staff = spa.staffPayments.where((p) => inPeriod(p.date)).toList();
     final expenses = staff.fold(0.0, (s, p) => s + p.amount);
 
-    // Servicios más solicitados (hasta 4).
+    // Servicios más solicitados (hasta 4). Como en el diseño, cuentan todas
+    // las citas del periodo, también las canceladas.
     final demand = <String, int>{};
-    for (final a in active) {
+    for (final a in all) {
       demand[a.serviceName] = (demand[a.serviceName] ?? 0) + 1;
     }
     final top = demand.entries.toList()
@@ -540,7 +549,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     DateTime weekStart,
     String Function(DateTime) shortMonth,
   ) {
-    final weekEnd = weekStart.add(const Duration(days: 6));
+    final weekEnd = DateUtils.addDaysToDate(weekStart, 6);
     final periods = [
       ('hoy', 'Hoy (${today.day} ${shortMonth(today)})'),
       (

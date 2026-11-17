@@ -1,7 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../services/spa_data_service.dart';
+/// Convierte "09:30" (o "09:30:00", como lo entrega Postgres) en minutos
+/// desde medianoche; los segundos se ignoran. Null si no es válido.
+int? parseMinutes(String hhmm) {
+  final m = RegExp(r'^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*$').firstMatch(hhmm);
+  if (m == null) return null;
+  final h = int.parse(m.group(1)!);
+  final min = int.parse(m.group(2)!);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+
+/// Lee una franja como "14:00 a 17:00" o "14:00 - 18:00 (Tarde)".
+/// Devuelve (inicio, fin) en minutos, o null si no se entiende.
+(int, int)? parseTimeRange(String slot) {
+  final m = RegExp(
+    r'(\d{1,2}:\d{2})\s*(?:-|a|–|hasta)\s*(\d{1,2}:\d{2})',
+  ).firstMatch(slot);
+  if (m == null) return null;
+  final start = parseMinutes(m.group(1)!);
+  final end = parseMinutes(m.group(2)!);
+  if (start == null || end == null || end <= start) return null;
+  return (start, end);
+}
+
+/// Texto en minúsculas y sin tildes, para búsquedas ("Martín" → "martin").
+String normalize(String s) {
+  const from = 'áéíóúüñÁÉÍÓÚÜÑ';
+  const to = 'aeiouunaeiouun';
+  final buf = StringBuffer();
+  for (final ch in s.split('')) {
+    final i = from.indexOf(ch);
+    buf.write(i == -1 ? ch : to[i]);
+  }
+  return buf.toString().toLowerCase();
+}
 
 /// Formato de montos en pesos: "$45.000".
 final money = NumberFormat(r'$#,##0', 'es');
@@ -18,7 +52,7 @@ String formatHm(int minutes) =>
 
 /// Suma minutos a una hora "HH:mm" (una hora no válida cuenta como 00:00).
 String addMinutes(String hhmm, int duration) =>
-    formatHm((SpaDataService.parseMinutes(hhmm) ?? 0) + duration);
+    formatHm((parseMinutes(hhmm) ?? 0) + duration);
 
 /// Franja "inicio - término" de un servicio, e.g. "09:30 - 10:30".
 String timeRange(String start, int duration) =>
@@ -26,6 +60,9 @@ String timeRange(String start, int duration) =>
 
 /// Hora de un [TimeOfDay] como "HH:mm".
 String hmOf(TimeOfDay t) => formatHm(t.hour * 60 + t.minute);
+
+/// La fecha más tardía de las dos (p. ej., límite de un selector de fecha).
+DateTime laterDate(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
 
 /// Hora actual como "HH:mm".
 String nowHm() {

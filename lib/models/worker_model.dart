@@ -23,6 +23,9 @@ class WorkerModel {
     this.assignedAppointmentsCount = 0,
   });
 
+  /// Disponible para agendar (acepta "Activo" y la variante "Activa").
+  bool get isActive => status == 'Activo' || status == 'Activa';
+
   WorkerModel copyWith({
     String? id,
     String? name,

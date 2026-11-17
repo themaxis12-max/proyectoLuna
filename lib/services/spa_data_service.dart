@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show DateUtils;
 import '../core/utils/format.dart';
+import '../core/utils/format.dart' as fmt;
 import '../models/appointment_model.dart';
 import '../models/client_model.dart';
 import '../models/service_model.dart';
@@ -145,9 +146,12 @@ class SpaDataService extends ChangeNotifier {
       if (!wasFinished && updated.status == 'Finalizada') {
         final c = _clients.indexWhere((c) => c.name == updated.clientName);
         if (c != -1) {
+          // Se conserva la visita más reciente (finalizar una cita atrasada
+          // no debe retroceder la última visita).
+          final last = _clients[c].lastVisit;
           _clients[c] = _clients[c].copyWith(
             totalVisits: _clients[c].totalVisits + 1,
-            lastVisit: updated.date,
+            lastVisit: updated.date.isAfter(last) ? updated.date : last,
           );
         }
       }
@@ -218,18 +222,42 @@ class SpaDataService extends ChangeNotifier {
     return time;
   }
 
-  /// Cambia el estado de una cita aplicando las reglas del diseño: no se
-  /// confirma sin el anticipo del 30 % y no se finaliza con saldo pendiente.
-  /// Iniciar y finalizar registran la hora real. Devuelve null si el cambio
-  /// se aplicó, o el motivo del rechazo.
+  /// Cambios de estado permitidos desde cada estado. Cancelar no está aquí:
+  /// se hace con [cancelAppointment] para registrar el motivo.
+  static const _transitions = {
+    'Pendiente': {'Confirmada'},
+    'Confirmada': {'Pendiente', 'En curso'},
+    'En curso': {'Finalizada'},
+  };
+
+  /// Indica si el rechazo de [changeStatus] se debe al saldo pendiente al
+  /// finalizar (la pantalla ofrece entonces registrar el pago).
+  static bool isBalanceRejection(String? reason) =>
+      reason != null && reason.startsWith(_balanceReasonPrefix);
+
+  static const _balanceReasonPrefix =
+      'No se puede finalizar una cita con saldo pendiente';
+
+  /// Cambia el estado de una cita según el diseño aprobado: Pendiente →
+  /// Confirmada; Confirmada → Pendiente o En curso; En curso → Finalizada.
+  /// El anticipo del 30 % es solo sugerido (no condiciona la confirmación),
+  /// pero no se finaliza con saldo pendiente. Iniciar y finalizar registran
+  /// la hora real. Devuelve null si el cambio se aplicó, o el motivo del
+  /// rechazo.
   String? changeStatus(String id, String newStatus) {
     final apt = _appointments.where((a) => a.id == id).firstOrNull;
     if (apt == null) return 'La cita ya no existe.';
-    if (newStatus == 'Confirmada' && !apt.meetsDeposit) {
-      return 'Para confirmar la cita registra primero el anticipo del 30 %.';
+    if (apt.status == 'Finalizada' || apt.status == 'Cancelada') {
+      return 'Esta cita ya está cerrada.';
+    }
+    if (newStatus == 'Cancelada') {
+      return 'Usa Cancelar cita para registrar el motivo.';
+    }
+    if (!(_transitions[apt.status]?.contains(newStatus) ?? false)) {
+      return 'No se puede pasar una cita de ${apt.status} a $newStatus.';
     }
     if (newStatus == 'Finalizada' && apt.balanceDue > 0) {
-      return 'No se puede finalizar una cita con saldo pendiente '
+      return '$_balanceReasonPrefix '
           '(${money.format(apt.balanceDue)}). Liquida el total primero.';
     }
     switch (newStatus) {
@@ -247,12 +275,16 @@ class SpaDataService extends ChangeNotifier {
     return null;
   }
 
+  /// Registra un pago. Si con él la cita queda pagada por completo y estaba
+  /// Pendiente, pasa a Confirmada (salvo con [promote] en false, que usa el
+  /// formulario para respetar el estado elegido por la administradora).
   void registerPayment({
     required String appointmentId,
     required double amount,
     required String paymentMethod,
     required String type,
     String? notes,
+    bool promote = true,
   }) {
     final index = _appointments.indexWhere((a) => a.id == appointmentId);
     if (index != -1) {
@@ -276,8 +308,9 @@ class SpaDataService extends ChangeNotifier {
         ..add(newPayment);
 
       String newStatus = current.status;
-      if (newStatus == 'Pendiente' &&
-          AppointmentModel.meetsDepositFor(newAmountPaid, current.totalAmount)) {
+      if (promote &&
+          newStatus == 'Pendiente' &&
+          newAmountPaid >= current.totalAmount) {
         newStatus = 'Confirmada';
       }
 
@@ -306,10 +339,13 @@ class SpaDataService extends ChangeNotifier {
       // para que su historial no se pierda al cambiarle el nombre.
       for (var i = 0; i < _appointments.length; i++) {
         final a = _appointments[i];
-        // Además del nombre se exige teléfono o correo iguales para no
-        // tocar las citas de otra clienta con el mismo nombre.
-        if (a.clientName == old.name &&
-            (a.clientPhone == old.phone || a.clientEmail == old.email)) {
+        // Además del nombre se exige teléfono o correo iguales (y no vacíos)
+        // para no tocar las citas de otra clienta con el mismo nombre.
+        final samePhone =
+            old.phone.isNotEmpty && a.clientPhone == old.phone;
+        final sameEmail =
+            old.email.isNotEmpty && a.clientEmail == old.email;
+        if (a.clientName == old.name && (samePhone || sameEmail)) {
           _appointments[i] = a.copyWith(
             clientName: client.name,
             clientPhone: client.phone,
@@ -331,7 +367,22 @@ class SpaDataService extends ChangeNotifier {
   void updateService(ServiceModel service) {
     final index = _services.indexWhere((s) => s.id == service.id);
     if (index != -1) {
+      final oldName = _services[index].name;
       _services[index] = service;
+      // Las promociones guardan los servicios por nombre: se renombran
+      // también para que el paquete no pierda el servicio.
+      if (oldName != service.name) {
+        for (var i = 0; i < _promotions.length; i++) {
+          final names = _promotions[i].serviceNames;
+          if (names.contains(oldName)) {
+            _promotions[i] = _promotions[i].copyWith(
+              serviceNames: [
+                for (final n in names) n == oldName ? service.name : n,
+              ],
+            );
+          }
+        }
+      }
       notifyListeners();
     }
   }
@@ -382,28 +433,11 @@ class SpaDataService extends ChangeNotifier {
 
   // --- DISPONIBILIDAD ---
 
-  /// Convierte "09:30" en minutos desde medianoche (null si no es válido).
-  static int? parseMinutes(String hhmm) {
-    final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*$').firstMatch(hhmm);
-    if (m == null) return null;
-    final h = int.parse(m.group(1)!);
-    final min = int.parse(m.group(2)!);
-    if (h > 23 || min > 59) return null;
-    return h * 60 + min;
-  }
+  /// Envoltorio de compatibilidad de [fmt.parseMinutes].
+  static int? parseMinutes(String hhmm) => fmt.parseMinutes(hhmm);
 
-  /// Lee una franja como "14:00 a 17:00" o "14:00 - 18:00 (Tarde)".
-  /// Devuelve (inicio, fin) en minutos, o null si no se entiende.
-  static (int, int)? parseTimeRange(String slot) {
-    final m = RegExp(
-      r'(\d{1,2}:\d{2})\s*(?:-|a|–|hasta)\s*(\d{1,2}:\d{2})',
-    ).firstMatch(slot);
-    if (m == null) return null;
-    final start = parseMinutes(m.group(1)!);
-    final end = parseMinutes(m.group(2)!);
-    if (start == null || end == null || end <= start) return null;
-    return (start, end);
-  }
+  /// Envoltorio de compatibilidad de [fmt.parseTimeRange].
+  static (int, int)? parseTimeRange(String slot) => fmt.parseTimeRange(slot);
 
   /// Primera cita activa que se superpone con el horario indicado, ya sea de
   /// la misma especialista o en la misma cabina. Null si está libre.
@@ -611,6 +645,25 @@ class SpaDataService extends ChangeNotifier {
 
   // --- MÉTODOS DE NEGOCIO PARA SOLICITUDES DE HORARIO ---
 
+  /// Indica si la especialista ya tiene otra solicitud Pendiente o Aprobada
+  /// que se cruza con [req]: los días deben coincidir y, además, las franjas
+  /// (una jornada completa, o una franja que no se entiende, se cruza con
+  /// cualquier otra).
+  bool hasOverlappingRequest(ScheduleRequestModel req) {
+    final range = parseTimeRange(req.timeSlot);
+    return _scheduleRequests.any((r) {
+      if (r.id == req.id || r.workerName != req.workerName) return false;
+      if (r.status != 'Pendiente' && r.status != 'Aprobada') return false;
+      final daysOverlap =
+          !DateUtils.dateOnly(r.requestDate).isAfter(req.lastDay) &&
+          !DateUtils.dateOnly(req.requestDate).isAfter(r.lastDay);
+      if (!daysOverlap) return false;
+      final other = parseTimeRange(r.timeSlot);
+      if (range == null || other == null) return true;
+      return range.$1 < other.$2 && other.$1 < range.$2;
+    });
+  }
+
   void createScheduleRequest(ScheduleRequestModel request) {
     _scheduleRequests.insert(0, request);
     notifyListeners();
@@ -633,7 +686,8 @@ class SpaDataService extends ChangeNotifier {
     String? adminResponse,
   }) {
     final index = _scheduleRequests.indexWhere((r) => r.id == requestId);
-    if (index != -1) {
+    // Solo se resuelven solicitudes aún pendientes.
+    if (index != -1 && _scheduleRequests[index].status == 'Pendiente') {
       final req = _scheduleRequests[index];
 
       // Con terapeuta sustituta se reasignan todas las citas que caen dentro
@@ -648,9 +702,11 @@ class SpaDataService extends ChangeNotifier {
         if (reassignedWorker != null) {
           for (var i = 0; i < _appointments.length; i++) {
             final a = _appointments[i];
+            // Una atención ya iniciada no cambia de especialista.
             if (!ids.contains(a.id) ||
                 a.status == 'Cancelada' ||
-                a.status == 'Finalizada') {
+                a.status == 'Finalizada' ||
+                a.status == 'En curso') {
               continue;
             }
             _appointments[i] = a.copyWith(
@@ -679,7 +735,7 @@ class SpaDataService extends ChangeNotifier {
 
   void rejectScheduleRequest(String requestId, {String? adminResponse}) {
     final index = _scheduleRequests.indexWhere((r) => r.id == requestId);
-    if (index != -1) {
+    if (index != -1 && _scheduleRequests[index].status == 'Pendiente') {
       _scheduleRequests[index] = _scheduleRequests[index].copyWith(
         status: 'Rechazada',
         adminResponse: adminResponse,

@@ -30,13 +30,17 @@ class PromotionModel {
   int get savingsPercent =>
       normalPrice <= 0 ? 0 : (savings / normalPrice * 100).round();
 
-  PromotionModel copyWith({String? id, String? name, String? status}) =>
-      PromotionModel(
+  PromotionModel copyWith({
+    String? id,
+    String? name,
+    String? status,
+    List<String>? serviceNames,
+  }) => PromotionModel(
         id: id ?? this.id,
         name: name ?? this.name,
         description: description,
         type: type,
-        serviceNames: serviceNames,
+        serviceNames: serviceNames ?? this.serviceNames,
         normalPrice: normalPrice,
         finalPrice: finalPrice,
         startDate: startDate,

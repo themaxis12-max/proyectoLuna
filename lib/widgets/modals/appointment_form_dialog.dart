@@ -111,7 +111,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   List<WorkerModel> get _workers {
     final e = widget.editing;
     final active = widget.spa.workers
-        .where((w) => w.status == 'Activo' || w.name == e?.workerName)
+        .where((w) => w.isActive || w.name == e?.workerName)
         .toList();
     final s = _service;
     if (s == null) return active;
@@ -191,12 +191,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     // Cliente: existente o nuevo.
     String clientName, clientPhone, clientEmail, clientAvatar;
     ClientModel? created;
-    if (_isEdit && _client == null) {
-      clientName = e!.clientName;
-      clientPhone = e.clientPhone;
-      clientEmail = e.clientEmail;
-      clientAvatar = e.clientAvatar;
-    } else if (_newClient) {
+    // Un cliente nuevo tiene prioridad, también al editar.
+    if (_newClient) {
       if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
         _error('Por favor ingresa nombre y teléfono del nuevo cliente.');
         return;
@@ -216,6 +212,11 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       clientPhone = created.phone;
       clientEmail = created.email;
       clientAvatar = created.avatarUrl;
+    } else if (_isEdit && _client == null) {
+      clientName = e!.clientName;
+      clientPhone = e.clientPhone;
+      clientEmail = e.clientEmail;
+      clientAvatar = e.clientAvatar;
     } else {
       final c = _client;
       if (c == null) {
@@ -231,8 +232,16 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     final total = service.price;
     final paid = e?.amountPaid ?? 0;
     final deposit = _isEdit ? 0.0 : _depositValue;
-    if (deposit > total) {
+    // Solo cuenta el anticipo si se marcó como recibido.
+    if (_depositReceived && deposit > total) {
       _error('El anticipo no puede superar el precio total del servicio.');
+      return;
+    }
+    if (paid > total) {
+      _error(
+        'Lo pagado (${money.format(paid)}) supera el precio del nuevo servicio. '
+        'Elige otro servicio o ajusta el pago.',
+      );
       return;
     }
     final paidAfter = _isEdit
@@ -247,19 +256,21 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     // Como en el diseño, el anticipo del 30 % es solo sugerido: la
     // administradora puede confirmar con el monto acordado, incluso $0.
 
-    // Horario: solo se valida si la cita queda vigente y cambió de bloque
-    // (reactivar una cita cancelada cuenta como bloque nuevo: su horario
-    // pudo ocuparse mientras estaba cancelada).
+    // Horario: una cita nueva o reactivada (su horario pudo ocuparse
+    // mientras estaba cancelada) siempre se valida, salvo que quede
+    // cancelada; una cita vigente, solo si cambió de bloque.
+    final isNewBlock = e == null || e.status == 'Cancelada';
     final scheduleChanged =
         e == null ||
-        e.status == 'Cancelada' ||
         e.time != _timeText ||
         !DateUtils.isSameDay(e.date, _date) ||
         e.workerName != worker.name ||
         e.durationMinutes != service.durationMinutes;
     var cabin = e?.cabinNumber ?? SpaDataService.cabins.first;
-    final active = _status != 'Cancelada' && _status != 'Finalizada';
-    if (active && scheduleChanged) {
+    final needsCheck =
+        _status != 'Cancelada' &&
+        (isNewBlock || (_status != 'Finalizada' && scheduleChanged));
+    if (needsCheck) {
       // El diseño no pide cabina: se asigna la primera libre en ese bloque
       // (al editar se prefiere la que ya tenía).
       final slot = spa.checkSlot(
@@ -278,8 +289,17 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     }
 
     if (created != null) spa.addClient(created);
-    final notes = _notes.text.trim();
+    final typed = _notes.text.trim();
+    final notes = typed.isEmpty ? 'Sin observaciones adicionales.' : typed;
     final messenger = ScaffoldMessenger.of(context);
+    // Iniciar o finalizar desde el formulario registra la hora real si aún
+    // no la tenía.
+    final startedAt = _status == 'En curso' && e?.startedAt == null
+        ? nowHm()
+        : null;
+    final finishedAt = _status == 'Finalizada' && e?.finishedAt == null
+        ? nowHm()
+        : null;
 
     if (e != null) {
       spa.updateAppointment(
@@ -292,7 +312,6 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           serviceCategory: service.category,
           durationMinutes: service.durationMinutes,
           totalAmount: total,
-          amountPaid: paid > total ? total : paid,
           workerName: worker.name,
           workerAvatar: worker.avatarUrl,
           date: DateTime(_date.year, _date.month, _date.day),
@@ -300,6 +319,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           status: _status,
           cabinNumber: cabin,
           notes: notes,
+          startedAt: startedAt,
+          finishedAt: finishedAt,
         ),
       );
       Navigator.of(context).pop();
@@ -327,16 +348,20 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       amountPaid: 0,
       cabinNumber: cabin,
       notes: notes,
+      startedAt: startedAt,
+      finishedAt: finishedAt,
     );
     spa.addAppointment(apt);
     if (_depositReceived && deposit > 0) {
       final ref = _reference.text.trim();
+      // El estado lo eligió la administradora: el pago no lo cambia.
       spa.registerPayment(
         appointmentId: apt.id,
         amount: deposit,
         paymentMethod: _method,
         type: deposit >= total ? 'Pago Completo' : 'Anticipo',
         notes: ref.isEmpty ? null : 'Comprobante: $ref',
+        promote: false,
       );
     }
     Navigator.of(context).pop();
@@ -491,7 +516,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     final paid = e?.amountPaid ?? 0;
     final balance = _isEdit
         ? (_price - paid).clamp(0, _price).toDouble()
-        : (_price - _depositValue).clamp(0, _price).toDouble();
+        : (_price - (_depositReceived ? _depositValue : 0))
+              .clamp(0, _price)
+              .toDouble();
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -724,7 +751,12 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               context: context,
                               initialDate: _date,
                               firstDate: first,
-                              lastDate: today.add(const Duration(days: 180)),
+                              // Al editar una cita lejana, la fecha actual
+                              // debe seguir dentro del rango.
+                              lastDate: laterDate(
+                                _date,
+                                DateUtils.addDaysToDate(today, 180),
+                              ),
                             );
                             if (picked != null) setState(() => _date = picked);
                           },
@@ -1009,7 +1041,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
 /// "Nueva Cita para Cliente" (agendamiento rápido del diseño Stitch, pantalla
 /// Clientes): cliente preseleccionado, servicio, fecha, hora y cabina con
-/// especialista. La cita queda confirmada de inmediato.
+/// especialista. La cita queda Pendiente hasta registrar el pago.
 void showQuickBookingDialog(
   BuildContext context,
   SpaDataService spa,
@@ -1052,7 +1084,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
   /// Especialistas activos autorizados para el servicio.
   List<WorkerModel> get _options {
     final s = _service;
-    final active = widget.spa.workers.where((w) => w.status == 'Activo');
+    final active = widget.spa.workers.where((w) => w.isActive);
     final authorized = s == null
         ? active.toList()
         : active
@@ -1108,7 +1140,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
         status: 'Pendiente',
         amountPaid: 0,
         cabinNumber: cabin,
-        notes: '',
+        notes: 'Sin observaciones adicionales.',
       ),
     );
     Navigator.of(context).pop();
@@ -1339,8 +1371,9 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                                     context: context,
                                     initialDate: _date,
                                     firstDate: today,
-                                    lastDate: today.add(
-                                      const Duration(days: 180),
+                                    lastDate: laterDate(
+                                      _date,
+                                      DateUtils.addDaysToDate(today, 180),
                                     ),
                                   );
                                   if (picked != null) {
@@ -1408,7 +1441,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'La cita quedará confirmada e integrada inmediatamente en la Agenda de Luna Spa.',
+                              'La cita quedará pendiente en la Agenda de Luna Spa hasta registrar el pago.',
                               style: _sans(
                                 10,
                                 color: const Color(0xFF151F03),

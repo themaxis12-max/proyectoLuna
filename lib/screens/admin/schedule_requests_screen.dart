@@ -116,16 +116,25 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
 
   // ---- Acciones -----------------------------------------------------------
 
-  /// Especialistas activas, distintas de quien pide el permiso y libres para
-  /// todas las citas afectadas.
+  /// Especialistas activas, distintas de quien pide el permiso, cuya jornada
+  /// cubre cada cita afectada y que están libres para todas ellas.
   List<WorkerModel> _alternatives(
     SpaDataService spa,
     ScheduleRequestModel req,
     List<AppointmentModel> conflicts,
   ) => spa.workers.where((w) {
-    if (w.name == req.workerName || w.status != 'Activo') return false;
+    if (w.name == req.workerName || !w.isActive) return false;
+    // Si la jornada no se entiende no se descarta (igual que al agendar).
+    final hours = SpaDataService.parseTimeRange(w.workingHours);
+    bool withinHours(AppointmentModel c) {
+      final start = SpaDataService.parseMinutes(c.time);
+      if (hours == null || start == null) return true;
+      return start >= hours.$1 && start + c.durationMinutes <= hours.$2;
+    }
+
     return conflicts.every(
       (c) =>
+          withinHours(c) &&
           spa.findScheduleConflict(
                 date: c.date,
                 time: c.time,
@@ -436,9 +445,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
           ),
         ),
       ),
-    ).whenComplete(() {
-      noteCtrl.dispose();
-    });
+    );
   }
 
   /// El rechazo exige una nota para el trabajador (su historial la muestra
@@ -517,9 +524,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
           ),
         ),
       ),
-    ).whenComplete(() {
-      ctrl.dispose();
-    });
+    );
   }
 
   void _saveNote(SpaDataService spa) {

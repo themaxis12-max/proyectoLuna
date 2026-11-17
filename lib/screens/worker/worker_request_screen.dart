@@ -124,7 +124,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
       context: context,
       initialDate: current != null && !current.isBefore(first) ? current : first,
       firstDate: first,
-      lastDate: _today.add(const Duration(days: 365)),
+      lastDate: DateUtils.addDaysToDate(_today, 365),
     );
     if (picked == null) return;
     setState(() {
@@ -159,6 +159,12 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
         _endTime.hour * 60 + _endTime.minute <=
             _startTime.hour * 60 + _startTime.minute) {
       error = 'La hora de término debe ser posterior a la hora de inicio.';
+    } else if (_startDate!.isBefore(_today)) {
+      error = 'La fecha de inicio no puede ser anterior a hoy.';
+    } else if (!_allDay &&
+        DateUtils.isSameDay(_startDate, _today) &&
+        hmOf(_startTime).compareTo(nowHm()) <= 0) {
+      error = 'Para hoy, la hora de inicio debe ser posterior a la hora actual.';
     } else if (reason.isEmpty) {
       error = 'Describe el motivo detallado de la solicitud.';
     }
@@ -191,6 +197,12 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
       status: 'Pendiente',
       createdAt: DateTime.now(),
     );
+    // No se duplican permisos: se rechaza si ya hay otra solicitud vigente
+    // (pendiente o aprobada) que se cruza con estas fechas y horario.
+    if (spa.hasOverlappingRequest(request)) {
+      showWorkerToast(context, 'Ya tienes una solicitud para esas fechas.');
+      return;
+    }
     // La solicitud no bloquea ni mueve citas: solo informa a la
     // administración si hay atenciones dentro del periodo pedido.
     final conflict = spa.leaveConflicts(request).firstOrNull;

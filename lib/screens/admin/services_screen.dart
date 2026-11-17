@@ -499,6 +499,19 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             );
                             return;
                           }
+                          // Citas, promociones y especialistas enlazan los
+                          // servicios por nombre: no puede repetirse.
+                          if (spa.services.any(
+                            (s) =>
+                                s.id != editing?.id &&
+                                normalize(s.name.trim()) == normalize(n),
+                          )) {
+                            setModal(
+                              () => error =
+                                  'Ya existe un servicio llamado "$n". Usa otro nombre.',
+                            );
+                            return;
+                          }
                           final saved = ServiceModel(
                             id:
                                 editing?.id ??
@@ -547,11 +560,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
           ),
         ),
       ),
-    ).whenComplete(() {
-      name.dispose();
-      duration.dispose();
-      price.dispose();
-    });
+    );
   }
 
   // ---- Promoción: alta/edición y detalle -----------------------------------
@@ -568,9 +577,18 @@ class _ServicesScreenState extends State<ServicesScreen> {
     var percentMode = false;
     final now = DateTime.now();
     var start = editing?.startDate ?? DateTime(now.year, now.month, now.day);
-    var end = editing?.endDate ?? start.add(const Duration(days: 30));
+    var end = editing?.endDate ?? DateUtils.addDaysToDate(start, 30);
     final selected = {...?editing?.serviceNames};
-    final catalog = spa.services.where((s) => s.isActive).toList();
+    // Al editar, los servicios guardados que ya no están activos se muestran
+    // marcados "(inactivo)" para poder quitarlos (y siguen sumando mientras
+    // estén marcados); los que ya no existen se muestran aparte y no suman.
+    final catalog = [
+      ...spa.services.where((s) => s.isActive),
+      ...spa.services.where((s) => !s.isActive && selected.contains(s.name)),
+    ];
+    final missing = selected
+        .where((n) => spa.services.every((s) => s.name != n))
+        .toList();
     String? error;
 
     double normal() => catalog
@@ -578,8 +596,17 @@ class _ServicesScreenState extends State<ServicesScreen> {
         .fold(0.0, (sum, s) => sum + s.price);
     double finalPrice() {
       final n = normal();
-      final v = parseMoney(discount.text);
-      final off = percentMode ? n * v.clamp(0, 100) / 100 : v;
+      final double off;
+      if (percentMode) {
+        // Como en el diseño: se acepta "12,5", se limita a 0–100 y el ahorro
+        // se redondea al peso.
+        final pct =
+            (double.tryParse(discount.text.trim().replaceAll(',', '.')) ?? 0)
+                .clamp(0, 100);
+        off = (n * pct / 100).roundToDouble();
+      } else {
+        off = parseMoney(discount.text);
+      }
       return (n - off).clamp(0, n).toDouble();
     }
 
@@ -754,7 +781,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                               children: [
                                 for (final s in catalog)
                                   _checkRow(
-                                    s.name,
+                                    s.isActive ? s.name : '${s.name} (inactivo)',
                                     selected.contains(s.name),
                                     () => setModal(
                                       () => selected.contains(s.name)
@@ -763,9 +790,28 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                     ),
                                     trailing: money.format(s.price),
                                   ),
+                                for (final m in missing)
+                                  _checkRow(
+                                    '$m (ya no existe)',
+                                    selected.contains(m),
+                                    () => setModal(
+                                      () => selected.contains(m)
+                                          ? selected.remove(m)
+                                          : selected.add(m),
+                                    ),
+                                    trailing: '—',
+                                  ),
                               ],
                             ),
                           ),
+                          if (missing.any(selected.contains))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Hay servicios que ya no existen en el catálogo: no suman al precio normal.',
+                                style: _caption(color: _P.error),
+                              ),
+                            ),
                           const SizedBox(height: 12),
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -934,6 +980,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             );
                             return;
                           }
+                          if (f <= 0) {
+                            setModal(
+                              () => error =
+                                  'El precio promocional final debe ser mayor a \$0.',
+                            );
+                            return;
+                          }
                           spa.savePromotion(
                             PromotionModel(
                               id:
@@ -966,12 +1019,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
           );
         },
       ),
-    ).whenComplete(() {
-      name.dispose();
-      desc.dispose();
-      conditions.dispose();
-      discount.dispose();
-    });
+    );
   }
 
   void _openPromoDetail(PromotionModel p) {
@@ -1109,7 +1157,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: Text(
-                            '$activePromos activas',
+                            '$activePromos ${activePromos == 1 ? 'activa' : 'activas'}',
                             style: _caption(color: _P.onSecondaryContainer),
                           ),
                         ),
@@ -1188,10 +1236,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   List<Widget> _servicesSection(SpaDataService spa) {
     final all = spa.services;
-    final q = _search.trim().toLowerCase();
+    // Búsqueda sin distinguir tildes, por nombre o categoría (como el diseño).
+    final q = normalize(_search.trim());
     final rows = all.where((s) {
       if (_category != 'all' && s.category != _category) return false;
-      return q.isEmpty || s.name.toLowerCase().contains(q);
+      return q.isEmpty ||
+          normalize(s.name).contains(q) ||
+          normalize(s.category).contains(q);
     }).toList();
 
     return [
@@ -1217,7 +1268,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
-                    '${all.length} ${all.length == 1 ? 'servicio' : 'servicios'}',
+                    // Cuenta los servicios filtrados, como el diseño.
+                    '${rows.length} ${rows.length == 1 ? 'servicio' : 'servicios'}',
                     style: _caption(),
                   ),
                 ),
@@ -1409,12 +1461,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
   );
 
   List<Widget> _promosSection(SpaDataService spa) {
-    final q = _promoSearch.trim().toLowerCase();
+    final q = normalize(_promoSearch.trim());
     final rows = spa.promotions.where((p) {
       if (_promoStatus != 'all' && p.status != _promoStatus) return false;
       return q.isEmpty ||
-          p.name.toLowerCase().contains(q) ||
-          p.serviceNames.any((s) => s.toLowerCase().contains(q));
+          normalize(p.name).contains(q) ||
+          normalize(p.description).contains(q) ||
+          p.serviceNames.any((s) => normalize(s).contains(q));
     }).toList();
 
     return [

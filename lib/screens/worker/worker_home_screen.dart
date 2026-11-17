@@ -466,7 +466,7 @@ class WorkerHomeScreen extends StatelessWidget {
               SnackBar(
                 // Con saldo pendiente se indica dónde registrar el pago.
                 content: Text(
-                  status == 'Finalizada'
+                  SpaDataService.isBalanceRejection(reason)
                       ? 'No se puede finalizar la atención: existe un saldo pendiente. Registra el pago desde la Agenda para continuar.'
                       : reason,
                 ),

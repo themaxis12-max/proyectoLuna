@@ -92,7 +92,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
   }
 
   void _shift(int days) => setState(() {
-    _date = _date.add(Duration(days: _weekly ? days * 7 : days));
+    _date = DateUtils.addDaysToDate(_date, _weekly ? days * 7 : days);
   });
 
   // ---- Acciones -----------------------------------------------------------
@@ -100,7 +100,11 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
   void _detail(SpaDataService spa, AppointmentModel a) =>
       AppointmentModals.showAppointmentDetail(context, spa, a);
 
-  void _pay(SpaDataService spa, AppointmentModel a, {bool fromFinish = false}) =>
+  Future<void> _pay(
+    SpaDataService spa,
+    AppointmentModel a, {
+    bool fromFinish = false,
+  }) =>
       showDialog<void>(
         context: context,
         barrierColor: const Color(0xFF25323E).withValues(alpha: 0.6),
@@ -126,23 +130,37 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
       confirmLabel: 'Confirmar e Iniciar',
     );
     if (!ok || !mounted) return;
-    final time = spa.startAppointment(a.id);
-    if (time != null) {
-      showWorkerToast(
-        context,
-        'Cita ${_ref(a)} iniciada exitosamente a las $time hrs',
-      );
+    // Mismas reglas que el resto de la app: el cambio pasa por changeStatus.
+    final reason = spa.changeStatus(a.id, 'En curso');
+    if (reason != null) {
+      showWorkerToast(context, reason);
+      return;
     }
+    final time = _current(spa, a).startedAt ?? nowHm();
+    showWorkerToast(
+      context,
+      'Cita ${_ref(a)} iniciada exitosamente a las $time hrs',
+    );
   }
 
+  /// Versión vigente de la cita (pudo cambiar mientras había un diálogo
+  /// abierto).
+  AppointmentModel _current(SpaDataService spa, AppointmentModel a) =>
+      spa.appointments.where((x) => x.id == a.id).firstOrNull ?? a;
+
   Future<void> _finishFlow(SpaDataService spa, AppointmentModel a) async {
+    a = _current(spa, a);
     if (a.balanceDue > 0) {
       showWorkerToast(
         context,
         'No se puede finalizar la atención: existe un saldo pendiente de ${money.format(a.balanceDue)}. Registra el pago para continuar.',
       );
-      _pay(spa, a, fromFinish: true);
-      return;
+      await _pay(spa, a, fromFinish: true);
+      if (!mounted) return;
+      // Como en el diseño: si con el pago quedó saldada y sigue En curso,
+      // se continúa con la confirmación de término.
+      a = _current(spa, a);
+      if (a.status != 'En curso' || a.balanceDue > 0) return;
     }
     final clock = '${nowHm()} hrs';
     final ok = await _confirm(
@@ -162,13 +180,16 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
       confirmLabel: 'Confirmar y Finalizar',
     );
     if (!ok || !mounted) return;
-    final time = spa.finishAppointment(a.id);
-    if (time != null) {
-      showWorkerToast(
-        context,
-        'Cita finalizada con éxito a las $time hrs. Atención completada.',
-      );
+    final reason = spa.changeStatus(a.id, 'Finalizada');
+    if (reason != null) {
+      showWorkerToast(context, reason);
+      return;
     }
+    final time = _current(spa, a).finishedAt ?? nowHm();
+    showWorkerToast(
+      context,
+      'Cita finalizada con éxito a las $time hrs. Atención completada.',
+    );
   }
 
   Future<bool> _confirm({
@@ -314,10 +335,16 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
     final isToday = DateUtils.isSameDay(_date, _today);
     final minutes = dayList.fold<int>(0, (s, a) => s + a.durationMinutes);
 
-    final current = todayList.where((a) => a.status == 'En curso').firstOrNull;
+    // Sesión actual: la de hoy o, si quedó abierta, una En curso de un día
+    // anterior (para poder finalizarla).
+    final current =
+        todayList.where((a) => a.status == 'En curso').firstOrNull ??
+        mine
+            .where((a) => a.status == 'En curso' && a.date.isBefore(_today))
+            .firstOrNull;
     final next = todayList.where((a) => a.status == 'Confirmada').firstOrNull;
 
-    final weekStart = _date.subtract(Duration(days: _date.weekday - 1));
+    final weekStart = DateUtils.addDaysToDate(_date, 1 - _date.weekday);
 
     return Container(
       color: _P.surface,
@@ -480,7 +507,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
 
   Widget _toolbar(int count, int minutes, bool isToday, DateTime weekStart) {
     final label = _weekly
-        ? 'Semana ${DateFormat('d MMM', 'es_ES').format(weekStart)} - ${DateFormat('d MMM y', 'es_ES').format(weekStart.add(const Duration(days: 5)))}'
+        ? 'Semana ${DateFormat('d MMM', 'es_ES').format(weekStart)} - ${DateFormat('d MMM y', 'es_ES').format(DateUtils.addDaysToDate(weekStart, 5))}'
         : capWords(DateFormat("d 'de' MMMM 'de' y", 'es_ES').format(_date));
 
     Widget navBtn(IconData icon, String tip, VoidCallback onTap) => Tooltip(
@@ -898,7 +925,8 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
           fg: _P.primary,
           onTap: () => _pay(spa, a),
         ),
-      if (active && today)
+      // Una cita En curso de un día anterior también puede finalizarse.
+      if (active)
         _Btn(
           icon: Icons.task_alt,
           label: 'Finalizar cita',
@@ -1152,7 +1180,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
     List<AppointmentModel> mine,
     DateTime weekStart,
   ) {
-    final days = [for (var i = 0; i < 6; i++) weekStart.add(Duration(days: i))];
+    final days = [for (var i = 0; i < 6; i++) DateUtils.addDaysToDate(weekStart, i)];
     List<AppointmentModel> of(DateTime d) =>
         mine.where((a) => DateUtils.isSameDay(a.date, d)).toList();
 

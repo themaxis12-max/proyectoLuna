@@ -104,7 +104,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         spaData.appointments
             .where(
               (a) =>
-                  !a.date.isBefore(today.add(const Duration(days: 1))) &&
+                  !a.date.isBefore(DateUtils.addDaysToDate(today, 1)) &&
                   a.status != 'Cancelada',
             )
             .toList()
@@ -135,7 +135,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _WelcomeCard(firstName: firstName),
                   const SizedBox(height: 16),
                   _buildKpis(
-                    total: todayAppointments.length,
+                    // Las canceladas no cuentan como citas del día.
+                    total: todayAppointments
+                        .where((a) => a.status != 'Cancelada')
+                        .length,
                     completed: countStatus('Finalizada'),
                     pending: countStatus('Pendiente'),
                     inProgress: inProgress,
@@ -1139,9 +1142,9 @@ class _AppointmentRowState extends State<_AppointmentRow> {
   }
 }
 
-/// Avanza el estado de una cita respetando la regla del anticipo: no se
-/// confirma sin el 30 % abonado (se abre el cobro) y se avisa si se finaliza
-/// con saldo pendiente.
+/// Avanza el estado de una cita con las reglas de [SpaDataService.changeStatus].
+/// Si se rechaza por saldo pendiente al finalizar, se abre el cobro; en los
+/// demás casos solo se muestra el motivo.
 void _advanceAppointment(
   BuildContext context,
   SpaDataService spaData,
@@ -1150,16 +1153,14 @@ void _advanceAppointment(
 ) {
   final reason = spaData.changeStatus(apt.id, status);
   if (reason == null) return;
+  final balance = SpaDataService.isBalanceRejection(reason);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(reason),
       backgroundColor: status == 'Finalizada' ? AppColors.error : null,
     ),
   );
-  // Falta el anticipo o queda saldo: se abre el cobro para regularizarlo.
-  if (status == 'Confirmada' || status == 'Finalizada') {
-    AppointmentModals.showPaymentDialog(context, spaData, apt);
-  }
+  if (balance) AppointmentModals.showPaymentDialog(context, spaData, apt);
 }
 
 class _StatusPill extends StatelessWidget {
@@ -1275,8 +1276,9 @@ class _UpcomingCardState extends State<_UpcomingCard> {
 
   String _dayLabel(DateTime date) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(date.year, date.month, date.day);
+    // Se compara en UTC para que un cambio de horario no altere los días.
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final day = DateTime.utc(date.year, date.month, date.day);
     final diff = day.difference(today).inDays;
     if (diff == 1) return 'Mañana';
     if (diff < 7) return capFirst(DateFormat('EEEE', 'es_ES').format(date));

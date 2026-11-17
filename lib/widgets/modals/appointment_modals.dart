@@ -647,8 +647,11 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
   Widget build(BuildContext context) {
     final apt = widget.apt;
     final workers = widget.spa.workers
-        .where((w) => w.status == 'Activo' || w.name == apt.workerName)
+        .where((w) => w.isActive || w.name == apt.workerName)
         .toList();
+    // Si la especialista de la cita ya no existe se ofrece igual: el
+    // desplegable falla si su valor no está entre las opciones.
+    final missingWorker = workers.every((w) => w.name != apt.workerName);
     final problem = _slot.error;
 
     return _Shell(
@@ -722,6 +725,11 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
           style: _sans(13, color: _text),
           icon: const Icon(Icons.expand_more, size: 18, color: _textVariant),
           items: [
+            if (missingWorker)
+              DropdownMenuItem(
+                value: apt.workerName,
+                child: Text(apt.workerName, overflow: TextOverflow.ellipsis),
+              ),
             for (final w in workers)
               DropdownMenuItem(
                 value: w.name,
@@ -750,7 +758,10 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
                         context: context,
                         initialDate: _date,
                         firstDate: _today,
-                        lastDate: _today.add(const Duration(days: 180)),
+                        lastDate: laterDate(
+                          _date,
+                          DateUtils.addDaysToDate(_today, 180),
+                        ),
                       );
                       if (picked != null) setState(() => _date = picked);
                     },

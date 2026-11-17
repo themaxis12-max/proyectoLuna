@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/utils/format.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
@@ -47,7 +48,6 @@ TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
 TextStyle _caption({Color color = _P.textVariant}) =>
     _sans(10, color: color, weight: FontWeight.w600, spacing: 0.4);
 
-bool _isActive(WorkerModel w) => w.status.startsWith('Activ');
 
 class WorkersScreen extends StatefulWidget {
   const WorkersScreen({super.key});
@@ -237,11 +237,11 @@ class _WorkersScreenState extends State<WorkersScreen> {
     String filter,
     StateSetter setModal,
   ) {
-    final q = filter.trim().toLowerCase();
+    final q = normalize(filter.trim());
     final groups = <Widget>[];
     catalog.forEach((category, services) {
       final visible = services
-          .where((s) => q.isEmpty || s.toLowerCase().contains(q))
+          .where((s) => q.isEmpty || normalize(s).contains(q))
           .toList();
       if (visible.isEmpty) return;
       groups.add(
@@ -335,7 +335,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
     final schedule = TextEditingController(
       text: editing?.workingHours ?? 'Mañana (09:00 - 15:00)',
     );
-    var status = editing == null || _isActive(editing) ? 'Activo' : 'En pausa';
+    var status = editing == null || editing.isActive ? 'Activo' : 'En pausa';
     final selected = {...?editing?.specialties};
     final catalog = _catalog(spa, selected);
     var filter = '';
@@ -425,12 +425,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   _link('Seleccionar filtrados', () {
-                    final q = filter.trim().toLowerCase();
+                    final q = normalize(filter.trim());
                     setModal(
                       () => selected.addAll(
                         catalog.values
                             .expand((v) => v)
-                            .where((s) => q.isEmpty || s.toLowerCase().contains(q)),
+                            .where((s) => q.isEmpty || normalize(s).contains(q)),
                       ),
                     );
                   }),
@@ -458,6 +458,29 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 );
                 return;
               }
+              // Citas y solicitudes enlazan a la especialista por nombre.
+              if (spa.workers.any(
+                (w) =>
+                    w.id != editing?.id &&
+                    normalize(w.name.trim()) == normalize(n),
+              )) {
+                _toast(
+                  'Ya existe una especialista llamada "$n". Usa otro nombre.',
+                  error: true,
+                );
+                return;
+              }
+              // Como en el diseño: sin horario se asigna la jornada de mañana.
+              final hours = schedule.text.trim().isEmpty
+                  ? 'Mañana (09:00 - 15:00)'
+                  : schedule.text.trim();
+              if (parseTimeRange(hours) == null) {
+                _toast(
+                  'No se entiende el horario. Usa el formato 09:00 - 15:00',
+                  error: true,
+                );
+                return;
+              }
               if (editing == null) {
                 spa.addWorker(
                   WorkerModel(
@@ -469,7 +492,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                     avatarUrl:
                         'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
                     status: status,
-                    workingHours: schedule.text.trim(),
+                    workingHours: hours,
                     specialties: selected.toList(),
                   ),
                 );
@@ -479,7 +502,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                     name: n,
                     roleName: r,
                     status: status,
-                    workingHours: schedule.text.trim(),
+                    workingHours: hours,
                     specialties: selected.toList(),
                   ),
                 );
@@ -494,15 +517,11 @@ class _WorkersScreenState extends State<WorkersScreen> {
           ],
         ),
       ),
-    ).whenComplete(() {
-      name.dispose();
-      role.dispose();
-      schedule.dispose();
-    });
+    );
   }
 
   void _openDetails(SpaDataService spa, WorkerModel w) {
-    final active = _isActive(w);
+    final active = w.isActive;
     final catalog = _catalog(spa, w.specialties.toSet());
     final groups = <Widget>[];
     catalog.forEach((category, services) {
@@ -664,7 +683,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
   }
 
   void _toggleStatus(SpaDataService spa, WorkerModel w) {
-    final next = _isActive(w) ? 'En pausa' : 'Activo';
+    final next = w.isActive ? 'En pausa' : 'Activo';
     spa.updateWorker(w.copyWith(status: next));
     _toast('${w.name} ahora está $next.');
   }
@@ -694,14 +713,16 @@ class _WorkersScreenState extends State<WorkersScreen> {
   Widget build(BuildContext context) {
     final spa = context.watch<SpaDataService>();
     final all = spa.workers;
-    final activeCount = all.where(_isActive).length;
-    final q = _search.trim().toLowerCase();
+    final activeCount = all.where((w) => w.isActive).length;
+    // Sin distinguir tildes; también por servicios autorizados (diseño).
+    final q = normalize(_search.trim());
     final rows = all
         .where(
           (w) =>
               q.isEmpty ||
-              w.name.toLowerCase().contains(q) ||
-              w.roleName.toLowerCase().contains(q),
+              normalize(w.name).contains(q) ||
+              normalize(w.roleName).contains(q) ||
+              w.specialties.any((s) => normalize(s).contains(q)),
         )
         .toList();
 
@@ -857,7 +878,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
   }
 
   Widget _row(SpaDataService spa, WorkerModel w) {
-    final active = _isActive(w);
+    final active = w.isActive;
     final services = w.specialties;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

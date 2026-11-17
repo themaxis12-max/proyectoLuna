@@ -26,7 +26,7 @@ abstract final class _P {
   static const textVariant = Color(0xFF534344);
 }
 
-const _pageSize = 8;
+const _pageSize = 5; // como en el diseño
 
 TextStyle _sans(
   double size, {
@@ -157,6 +157,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
     );
     var active = editing == null || _isActive(editing);
     var nameError = false, phoneError = false;
+    // Las citas enlazan a la clienta por nombre: no puede repetirse.
+    var nameTaken = false;
 
     InputDecoration deco(String hint, bool error, {IconData? icon}) =>
         InputDecoration(
@@ -274,13 +276,18 @@ class _ClientsScreenState extends State<ClientsScreen> {
                   TextField(
                     controller: name,
                     style: _sans(13, color: _P.text),
-                    decoration: deco('Ej. Francisca Valenzuela', nameError),
+                    decoration: deco(
+                      'Ej. Francisca Valenzuela',
+                      nameError || nameTaken,
+                    ),
                   ),
-                  if (nameError)
+                  if (nameError || nameTaken)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'El nombre completo es obligatorio (mínimo 3 caracteres).',
+                        nameError
+                            ? 'El nombre completo es obligatorio (mínimo 3 caracteres).'
+                            : 'Ya existe un cliente con ese nombre. Agrega un apellido para distinguirlo.',
                         style: _caption(color: _P.error),
                       ),
                     ),
@@ -403,8 +410,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           setModal(() {
                             nameError = n.length < 3;
                             phoneError = digits.length < 7;
+                            nameTaken = spa.clients.any(
+                              (c) =>
+                                  c.id != editing?.id &&
+                                  normalize(c.name.trim()) == normalize(n),
+                            );
                           });
-                          if (nameError || phoneError) return;
+                          if (nameError || phoneError || nameTaken) return;
                           final status = active ? 'Activa' : 'Inactiva';
                           if (editing == null) {
                             spa.addClient(
@@ -421,6 +433,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                 notes: notes.text.trim(),
                               ),
                             );
+                            // Como en el diseño, se vuelve a la primera página
+                            // para ver al cliente recién creado.
+                            setState(() => _page = 0);
                           } else {
                             // Se construye completo para dejar un solo
                             // campo de notas, como en el diseño.
@@ -454,11 +469,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
           ),
         ),
       ),
-    ).whenComplete(() {
-      name.dispose();
-      phone.dispose();
-      notes.dispose();
-    });
+    );
   }
 
   void _confirmStatus(SpaDataService spa, ClientModel c) {
@@ -863,13 +874,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
   Widget build(BuildContext context) {
     final spa = context.watch<SpaDataService>();
     final all = spa.clients;
-    final query = _search.trim().toLowerCase();
+    // Búsqueda sin distinguir tildes.
+    final query = normalize(_search.trim());
     final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
     final filtered = all.where((c) {
       if (_filter == 'active' && !_isActive(c)) return false;
       if (_filter == 'inactive' && _isActive(c)) return false;
       if (query.isEmpty) return true;
-      return c.name.toLowerCase().contains(query) ||
+      return normalize(c.name).contains(query) ||
           (digits.isNotEmpty &&
               c.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
     }).toList();

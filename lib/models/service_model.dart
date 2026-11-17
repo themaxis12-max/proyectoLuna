@@ -23,8 +23,6 @@ class ServiceModel {
     this.discountPercentage,
   });
 
-  double get advanceDeposit30 => price * 0.30;
-
   ServiceModel copyWith({
     String? id,
     String? name,

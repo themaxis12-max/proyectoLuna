@@ -1,3 +1,4 @@
+-- Ya aplicada en el proyecto remoto (versión 20261029070247).
 -- RLS for the prototype. The existing perfiles_select_own policy remains in place.
 -- Authenticated clients never receive privileges on audit writes or profile roles.
 do $$

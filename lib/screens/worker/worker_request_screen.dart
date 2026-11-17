@@ -1,3 +1,4 @@
+import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -179,7 +180,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     final worker = spa.workers.where((w) => w.name == workerName).firstOrNull;
 
     var request = ScheduleRequestModel(
-      id: 'req-${DateTime.now().millisecondsSinceEpoch}',
+      id: newId(),
       workerId: worker?.id ?? user?.id ?? '',
       workerName: workerName,
       workerAvatar:

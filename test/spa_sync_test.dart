@@ -1,0 +1,292 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:luna_spa/data/spa_repository.dart';
+import 'package:luna_spa/models/appointment_model.dart';
+import 'package:luna_spa/models/client_model.dart';
+import 'package:luna_spa/models/payment_model.dart';
+import 'package:luna_spa/models/promotion_model.dart';
+import 'package:luna_spa/models/schedule_request_model.dart';
+import 'package:luna_spa/models/service_model.dart';
+import 'package:luna_spa/models/staff_payment_model.dart';
+import 'package:luna_spa/models/worker_model.dart';
+import 'package:luna_spa/services/spa_data_service.dart';
+
+import 'support/demo_data.dart';
+
+/// Repositorio en memoria que anota cada guardado y puede fallar a pedido.
+class FakeRepository implements SpaRepository {
+  FakeRepository(this.snapshot);
+
+  SpaSnapshot snapshot;
+  final calls = <String>[];
+  final drafts = <AppointmentDraft>[];
+  final payments = <PaymentModel>[];
+  int loads = 0;
+  Object? failNext;
+
+  Future<void> _record(String call) async {
+    calls.add(call);
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+  }
+
+  @override
+  Future<SpaSnapshot> loadAll() async {
+    loads++;
+    return snapshot;
+  }
+
+  @override
+  Future<void> saveClient(ClientModel c) => _record('saveClient ${c.name}');
+
+  @override
+  Future<void> saveService(ServiceModel s) => _record('saveService ${s.name}');
+
+  @override
+  Future<void> saveWorker(WorkerModel w, {required List<String> serviceIds}) =>
+      _record('saveWorker ${w.name} ${serviceIds.length}');
+
+  @override
+  Future<void> saveAppointment(AppointmentDraft d) {
+    drafts.add(d);
+    return _record('saveAppointment ${d.status}');
+  }
+
+  @override
+  Future<void> setAppointmentStatus(
+    String id,
+    String status, {
+    String? reason,
+  }) => _record('setStatus $status${reason == null ? '' : ' ($reason)'}');
+
+  @override
+  Future<void> startAppointment(String id) => _record('start');
+
+  @override
+  Future<void> finishAppointment(String id) => _record('finish');
+
+  @override
+  Future<void> registerPayment(PaymentModel p) {
+    payments.add(p);
+    return _record('payment ${p.amount.round()}');
+  }
+
+  @override
+  Future<void> createScheduleRequest(ScheduleRequestModel r) =>
+      _record('createRequest');
+
+  @override
+  Future<void> resolveScheduleRequest({
+    required String id,
+    required bool approved,
+    String? response,
+    String? replacementWorkerId,
+    List<String> reassignedAppointmentIds = const [],
+  }) => _record(
+    'resolve ${approved ? 'aprobada' : 'rechazada'} '
+    '${replacementWorkerId ?? '-'} ${reassignedAppointmentIds.length}',
+  );
+
+  @override
+  Future<void> savePromotion(
+    PromotionModel p, {
+    required List<String> serviceIds,
+  }) => _record('savePromotion ${p.status} ${serviceIds.length}');
+
+  @override
+  Future<void> addStaffPayment(
+    StaffPaymentModel p, {
+    required String workerId,
+  }) => _record('staffPayment $workerId');
+}
+
+SpaSnapshot _snapshotOf(SpaDataService s) => SpaSnapshot(
+  clients: [...s.clients],
+  services: [...s.services],
+  workers: [...s.workers],
+  appointments: [...s.appointments],
+  scheduleRequests: [...s.scheduleRequests],
+  promotions: [...s.promotions],
+  staffPayments: [...s.staffPayments],
+  cabins: const ['Cabina A', 'Cabina B'],
+);
+
+Future<(SpaDataService, FakeRepository)> _connected() async {
+  final repo = FakeRepository(_snapshotOf(demoSpaData()));
+  final spa = SpaDataService(repository: repo);
+  await spa.load();
+  return (spa, repo);
+}
+
+void main() {
+  test('sin repositorio todo queda en memoria', () async {
+    final spa = demoSpaData();
+    expect(spa.isConnected, isFalse);
+    spa.addClient(spa.clients.first.copyWith(id: 'x', name: 'Nueva'));
+    await spa.pendingWrites;
+    expect(spa.clients.first.name, 'Nueva');
+  });
+
+  test('load trae los datos y las cabinas de la base', () async {
+    final (spa, repo) = await _connected();
+    expect(repo.loads, 1);
+    expect(spa.clients, isNotEmpty);
+    expect(spa.cabinNames, ['Cabina A', 'Cabina B']);
+    expect(spa.isLoading, isFalse);
+    expect(spa.loadError, isNull);
+  });
+
+  test(
+    'clienta nueva y su cita se guardan en orden con ids resueltos',
+    () async {
+      final (spa, repo) = await _connected();
+      final service = spa.services.first;
+      final worker = spa.workers.firstWhere((w) => w.isActive);
+      final client = spa.clients.first.copyWith(
+        id: 'nueva-id',
+        name: 'Clienta Nueva',
+        phone: '600',
+        email: '',
+      );
+      spa.addClient(client);
+      spa.addAppointment(
+        AppointmentModel(
+          id: 'cita-id',
+          clientName: 'Clienta Nueva',
+          clientPhone: '600',
+          clientEmail: '',
+          clientAvatar: '',
+          serviceName: service.name,
+          serviceCategory: service.category,
+          durationMinutes: service.durationMinutes,
+          totalAmount: service.price,
+          workerName: worker.name,
+          workerAvatar: '',
+          date: DateTime(2030, 1, 10),
+          time: '10:00',
+          status: 'Pendiente',
+          amountPaid: 0,
+          cabinNumber: 'Cabina A',
+          notes: '',
+        ),
+      );
+      spa.registerPayment(
+        appointmentId: 'cita-id',
+        amount: service.price,
+        paymentMethod: 'Efectivo Caja',
+        type: 'Pago Completo',
+      );
+      await spa.pendingWrites;
+
+      expect(repo.calls, [
+        'saveClient Clienta Nueva',
+        'saveAppointment Pendiente',
+        'payment ${service.price.round()}',
+        'setStatus Confirmada',
+      ]);
+      final d = repo.drafts.single;
+      expect(d.clientId, 'nueva-id');
+      expect(d.serviceId, service.id);
+      expect(d.workerId, worker.id);
+      expect(d.cabinName, 'Cabina A');
+      expect(repo.payments.single.appointmentId, 'cita-id');
+    },
+  );
+
+  test('iniciar y finalizar usan las acciones de la especialista', () async {
+    final (spa, repo) = await _connected();
+    final apt = spa.appointments.firstWhere((a) => a.status == 'Confirmada');
+    expect(spa.changeStatus(apt.id, 'En curso'), isNull);
+    spa.registerPayment(
+      appointmentId: apt.id,
+      amount: spa.appointments.firstWhere((a) => a.id == apt.id).balanceDue,
+      paymentMethod: 'Tarjeta',
+      type: 'Saldo Restante',
+    );
+    expect(spa.changeStatus(apt.id, 'Finalizada'), isNull);
+    await spa.pendingWrites;
+    expect(repo.calls.first, 'start');
+    expect(repo.calls.last, 'finish');
+    expect(repo.calls.where((c) => c.startsWith('saveAppointment')), isEmpty);
+  });
+
+  test('cancelar guarda el motivo', () async {
+    final (spa, repo) = await _connected();
+    final apt = spa.appointments.firstWhere((a) => a.status == 'Pendiente');
+    spa.cancelAppointment(apt.id, 'Clienta enferma');
+    await spa.pendingWrites;
+    expect(repo.calls, ['setStatus Cancelada (Clienta enferma)']);
+  });
+
+  test('si la base rechaza un cambio se recarga y se informa', () async {
+    final (spa, repo) = await _connected();
+    final original = spa.clients.first;
+    repo.failNext = StateError('Conflicto: trabajador ya reservado');
+    spa.updateClient(original.copyWith(name: 'Nombre que no se guardó'));
+    expect(spa.clients.first.name, 'Nombre que no se guardó');
+    await spa.pendingWrites;
+
+    expect(repo.loads, 2, reason: 'se recargan los datos reales');
+    expect(spa.clients.first.name, original.name);
+    expect(spa.syncError, contains('Conflicto: trabajador ya reservado'));
+    spa.clearSyncError();
+    expect(spa.syncError, isNull);
+  });
+
+  test('un fallo no detiene los guardados siguientes', () async {
+    final (spa, repo) = await _connected();
+    repo.failNext = Exception('sin red');
+    spa.toggleServiceStatus(spa.services.first.id);
+    spa.toggleServiceStatus(spa.services.last.id);
+    await spa.pendingWrites;
+    expect(repo.calls, hasLength(2));
+  });
+
+  test('aprobar con sustituta envía las citas reasignadas', () async {
+    final (spa, repo) = await _connected();
+    final req = spa.scheduleRequests.firstWhere(
+      (r) => r.status == 'Pendiente' && spa.hasLeaveConflict(r),
+    );
+    final substitute = spa.workers.firstWhere(
+      (w) => w.name != req.workerName && w.isActive,
+    );
+    final affected = spa.leaveConflicts(req).length;
+    spa.approveScheduleRequest(req.id, reassignedWorkerName: substitute.name);
+    await spa.pendingWrites;
+    expect(repo.calls.single, 'resolve aprobada ${substitute.id} $affected');
+  });
+
+  test('rechazar solicitud', () async {
+    final (spa, repo) = await _connected();
+    final req = spa.scheduleRequests.firstWhere((r) => r.status == 'Pendiente');
+    spa.rejectScheduleRequest(req.id, adminResponse: 'No hay cobertura');
+    await spa.pendingWrites;
+    expect(repo.calls.single, 'resolve rechazada - 0');
+  });
+
+  test('cerrar sesión vacía los datos', () async {
+    final (spa, _) = await _connected();
+    await spa.attachRepository(null);
+    expect(spa.isConnected, isFalse);
+    expect(spa.clients, isEmpty);
+    expect(spa.appointments, isEmpty);
+    expect(spa.cabinNames, SpaDataService.cabins);
+  });
+
+  test('un error de carga queda en loadError', () async {
+    final repo = _FailingLoad();
+    final spa = SpaDataService(repository: repo);
+    await spa.load();
+    expect(spa.loadError, contains('sin servidor'));
+    expect(spa.isLoading, isFalse);
+  });
+}
+
+class _FailingLoad extends FakeRepository {
+  _FailingLoad() : super(const SpaSnapshot());
+
+  @override
+  Future<SpaSnapshot> loadAll() async => throw StateError('sin servidor');
+}

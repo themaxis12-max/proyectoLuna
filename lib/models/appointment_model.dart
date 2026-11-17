@@ -23,6 +23,10 @@ class AppointmentModel {
   final String? startedAt; // hora real de inicio, e.g. "10:31"
   final String? finishedAt; // hora real de término
 
+  /// Id de la clienta en la base de datos (null en datos de demostración:
+  /// entonces la cita enlaza con la clienta por nombre).
+  final String? clientId;
+
   const AppointmentModel({
     required this.id,
     required this.clientName,
@@ -45,6 +49,7 @@ class AppointmentModel {
     this.payments = const [],
     this.startedAt,
     this.finishedAt,
+    this.clientId,
   });
 
   /// Anticipo sugerido (30 % del total, redondeado al peso). Única fuente
@@ -81,6 +86,7 @@ class AppointmentModel {
     List<PaymentModel>? payments,
     String? startedAt,
     String? finishedAt,
+    String? clientId,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -104,6 +110,7 @@ class AppointmentModel {
       payments: payments ?? this.payments,
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
+      clientId: clientId ?? this.clientId,
     );
   }
 }

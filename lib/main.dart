@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
+import 'data/supabase_spa_repository.dart';
 import 'widgets/design_scale.dart';
 import 'screens/admin/admin_shell.dart';
 import 'screens/auth/login_screen.dart';
@@ -34,7 +35,16 @@ class LunaSpaApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
-        ChangeNotifierProvider(create: (_) => SpaDataService()),
+        // Con sesión real los datos vienen de Supabase; sin sesión o en el
+        // acceso de demostración quedan solo en memoria.
+        ChangeNotifierProxyProvider<AuthService, SpaDataService>(
+          create: (_) => SpaDataService(),
+          update: (_, auth, spa) => spa!
+            ..bindSession(
+              auth.sessionUserId,
+              () => SupabaseSpaRepository(Supabase.instance.client),
+            ),
+        ),
       ],
       child: MaterialApp(
         title: 'Luna Spa – Spa Center & Wellness',
@@ -67,10 +77,92 @@ class AuthGate extends StatelessWidget {
       );
     }
 
-    if (auth.isAdmin) {
-      return const AdminShell();
-    } else {
-      return const WorkerShell();
+    final spa = context.watch<SpaDataService>();
+    final empty = spa.clients.isEmpty && spa.appointments.isEmpty;
+    if (spa.isConnected && spa.isLoading && empty) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (spa.loadError != null && empty) {
+      return _LoadErrorScreen(message: spa.loadError!, onRetry: spa.load);
+    }
+
+    return SyncErrorListener(
+      child: auth.isAdmin ? const AdminShell() : const WorkerShell(),
+    );
+  }
+}
+
+/// Pantalla cuando la primera carga de datos falla (sin conexión, etc.).
+class _LoadErrorScreen extends StatelessWidget {
+  const _LoadErrorScreen({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off, size: 48),
+          const SizedBox(height: 12),
+          Text('No se pudieron cargar los datos: $message'),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: onRetry, child: const Text('Reintentar')),
+          TextButton(
+            onPressed: () => context.read<AuthService>().logout(),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Muestra como aviso los cambios que la base de datos rechazó (los datos en
+/// pantalla ya se recargaron con la versión real).
+class SyncErrorListener extends StatefulWidget {
+  const SyncErrorListener({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<SyncErrorListener> createState() => _SyncErrorListenerState();
+}
+
+class _SyncErrorListenerState extends State<SyncErrorListener> {
+  SpaDataService? _spa;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final spa = context.read<SpaDataService>();
+    if (!identical(spa, _spa)) {
+      _spa?.removeListener(_onChange);
+      _spa = spa..addListener(_onChange);
     }
   }
+
+  void _onChange() {
+    final error = _spa?.syncError;
+    if (error == null || !mounted) return;
+    _spa!.clearSyncError();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error),
+        backgroundColor: const Color(0xFFBA1A1A),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _spa?.removeListener(_onChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

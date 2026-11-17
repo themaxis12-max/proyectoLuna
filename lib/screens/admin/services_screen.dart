@@ -1,3 +1,4 @@
+import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -515,7 +516,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           final saved = ServiceModel(
                             id:
                                 editing?.id ??
-                                'srv-${DateTime.now().millisecondsSinceEpoch}',
+                                newId(),
                             name: n,
                             category: category,
                             description: editing?.description ?? '',
@@ -991,7 +992,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             PromotionModel(
                               id:
                                   editing?.id ??
-                                  'promo-${DateTime.now().millisecondsSinceEpoch}',
+                                  newId(),
                               name: title,
                               description: desc.text.trim(),
                               type: type,

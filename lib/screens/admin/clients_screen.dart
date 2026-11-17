@@ -1,3 +1,4 @@
+import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -421,7 +422,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           if (editing == null) {
                             spa.addClient(
                               ClientModel(
-                                id: 'c-${DateTime.now().millisecondsSinceEpoch}',
+                                id: newId(),
                                 name: n,
                                 email: '',
                                 phone: p,

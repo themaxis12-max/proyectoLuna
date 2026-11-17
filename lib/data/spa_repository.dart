@@ -1,0 +1,117 @@
+import '../models/appointment_model.dart';
+import '../models/client_model.dart';
+import '../models/payment_model.dart';
+import '../models/promotion_model.dart';
+import '../models/schedule_request_model.dart';
+import '../models/service_model.dart';
+import '../models/staff_payment_model.dart';
+import '../models/worker_model.dart';
+
+/// Todo lo que la cuenta con sesión puede ver. RLS decide el alcance: la
+/// administración recibe la operación completa y una especialista solo sus
+/// citas, clientas, solicitudes y pagos.
+class SpaSnapshot {
+  const SpaSnapshot({
+    this.clients = const [],
+    this.services = const [],
+    this.workers = const [],
+    this.appointments = const [],
+    this.scheduleRequests = const [],
+    this.promotions = const [],
+    this.staffPayments = const [],
+    this.cabins = const [],
+  });
+
+  final List<ClientModel> clients;
+  final List<ServiceModel> services;
+  final List<WorkerModel> workers;
+  final List<AppointmentModel> appointments;
+  final List<ScheduleRequestModel> scheduleRequests;
+  final List<PromotionModel> promotions;
+  final List<StaffPaymentModel> staffPayments;
+
+  /// Nombres de las cabinas activas, en el orden en que se asignan.
+  final List<String> cabins;
+}
+
+/// Datos de una cita listos para guardarse, ya resueltos a ids de la base.
+class AppointmentDraft {
+  const AppointmentDraft({
+    required this.id,
+    required this.clientId,
+    required this.serviceId,
+    required this.workerId,
+    required this.cabinName,
+    required this.day,
+    required this.time,
+    required this.durationMinutes,
+    required this.price,
+    required this.status,
+    required this.notes,
+  });
+
+  final String id;
+  final String clientId;
+  final String serviceId;
+  final String workerId;
+  final String cabinName;
+  final DateTime day;
+  final String time;
+  final int durationMinutes;
+  final double price;
+  final String status;
+  final String notes;
+}
+
+/// Lectura y escritura de la operación del spa. [SpaDataService] aplica las
+/// reglas y mantiene el estado en pantalla; el repositorio solo guarda.
+/// Cada método lanza una excepción si la base rechaza el cambio.
+abstract class SpaRepository {
+  Future<SpaSnapshot> loadAll();
+
+  Future<void> saveClient(ClientModel client);
+
+  Future<void> saveService(ServiceModel service);
+
+  /// Guarda la ficha, la jornada y los servicios habilitados (por id).
+  Future<void> saveWorker(
+    WorkerModel worker, {
+    required List<String> serviceIds,
+  });
+
+  /// Crea la cita si no existe o la actualiza completa (horario, servicio,
+  /// especialista, cabina, clienta, notas y estado).
+  Future<void> saveAppointment(AppointmentDraft draft);
+
+  /// Cambia solo el estado (y el motivo, al cancelar).
+  Future<void> setAppointmentStatus(String id, String status, {String? reason});
+
+  Future<void> startAppointment(String id);
+
+  Future<void> finishAppointment(String id);
+
+  Future<void> registerPayment(PaymentModel payment);
+
+  Future<void> createScheduleRequest(ScheduleRequestModel request);
+
+  /// Aprueba o rechaza. Al aprobar con [replacementWorkerId], las citas
+  /// [reassignedAppointmentIds] pasan a la sustituta.
+  Future<void> resolveScheduleRequest({
+    required String id,
+    required bool approved,
+    String? response,
+    String? replacementWorkerId,
+    List<String> reassignedAppointmentIds = const [],
+  });
+
+  /// Guarda la promoción y los servicios que incluye (por id).
+  Future<void> savePromotion(
+    PromotionModel promotion, {
+    required List<String> serviceIds,
+  });
+
+  Future<void> addStaffPayment(
+    StaffPaymentModel payment, {
+    required String workerId,
+  });
+}

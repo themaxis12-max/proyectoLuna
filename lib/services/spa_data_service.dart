@@ -2,8 +2,11 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show DateUtils;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../core/utils/format.dart';
 import '../core/utils/format.dart' as fmt;
+import '../core/utils/ids.dart';
+import '../data/spa_repository.dart';
 import '../models/appointment_model.dart';
 import '../models/client_model.dart';
 import '../models/service_model.dart';
@@ -23,9 +26,187 @@ class SpaDataService extends ChangeNotifier {
 
   List<StaffPaymentModel> _staffPayments = [];
 
-  /// Arranca vacío: los datos reales se cargan con [loadData] cuando la
-  /// base de datos esté conectada.
-  SpaDataService();
+  /// Sin [repository] los datos viven solo en memoria (pruebas y acceso de
+  /// demostración). Con él, [load] trae la operación de Supabase y cada
+  /// cambio se guarda allí.
+  SpaDataService({SpaRepository? repository}) : _repo = repository;
+
+  // --- CONEXIÓN CON LA BASE DE DATOS ---
+  //
+  // Cada acción se aplica de inmediato en pantalla y se guarda en segundo
+  // plano, en orden (una clienta nueva se guarda antes que su cita). Si la
+  // base rechaza un cambio (otro equipo ocupó el horario, saldo, permisos),
+  // se recargan los datos reales y el motivo queda en [syncError].
+
+  SpaRepository? _repo;
+  bool _loading = false;
+  String? _loadError;
+  String? _syncError;
+  Future<void> _pending = Future.value();
+
+  /// Indica si los cambios se guardan en Supabase.
+  bool get isConnected => _repo != null;
+
+  /// Primera carga o recarga en curso.
+  bool get isLoading => _loading;
+
+  /// Motivo por el que no se pudieron cargar los datos (null si cargaron).
+  String? get loadError => _loadError;
+
+  /// Último cambio que la base rechazó; la pantalla lo muestra y lo limpia
+  /// con [clearSyncError].
+  String? get syncError => _syncError;
+
+  void clearSyncError() {
+    if (_syncError == null) return;
+    _syncError = null;
+    notifyListeners();
+  }
+
+  /// Termina cuando se guardaron todos los cambios pendientes.
+  Future<void> get pendingWrites => _pending;
+
+  String? _sessionUserId;
+
+  /// Enlaza los datos con la cuenta [userId] (null: sin sesión real, o
+  /// acceso de demostración). Solo cambia algo si la cuenta es otra. Se
+  /// difiere un instante porque se llama mientras se construye la pantalla.
+  void bindSession(String? userId, SpaRepository Function() repository) {
+    if (userId == _sessionUserId) return;
+    _sessionUserId = userId;
+    Future.microtask(
+      () => attachRepository(userId == null ? null : repository()),
+    );
+  }
+
+  /// Cambia de sesión: con repositorio carga los datos de esa cuenta; sin él
+  /// (cierre de sesión) vacía todo.
+  Future<void> attachRepository(SpaRepository? repository) async {
+    _repo = repository;
+    _syncError = null;
+    _loadError = null;
+    if (repository == null) {
+      loadData(
+        clients: const [],
+        services: const [],
+        workers: const [],
+        appointments: const [],
+        scheduleRequests: const [],
+        staffPayments: const [],
+        promotions: const [],
+      );
+      _adminNotes.clear();
+      _cabins = [...cabins];
+      return;
+    }
+    await load();
+  }
+
+  /// Trae de nuevo todos los datos visibles para la cuenta con sesión.
+  Future<void> load() async {
+    final repo = _repo;
+    if (repo == null) return;
+    _loading = true;
+    notifyListeners();
+    try {
+      final s = await repo.loadAll();
+      if (!identical(repo, _repo)) return; // la sesión cambió mientras tanto
+      _clients = [...s.clients];
+      _services = [...s.services];
+      _workers = [...s.workers];
+      _appointments = [...s.appointments];
+      _scheduleRequests = [...s.scheduleRequests];
+      _promotions = [...s.promotions];
+      _staffPayments = [...s.staffPayments];
+      if (s.cabins.isNotEmpty) _cabins = [...s.cabins];
+      _loadError = null;
+    } catch (e) {
+      _loadError = describeError(e);
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Encola un guardado. Si falla, se recargan los datos reales para
+  /// descartar en pantalla lo que la base no aceptó.
+  Future<void> _persist(Future<void> Function(SpaRepository repo) op) {
+    final repo = _repo;
+    if (repo == null) return Future.value();
+    return _pending = _pending.then((_) async {
+      if (!identical(repo, _repo)) return;
+      try {
+        await op(repo);
+      } catch (e) {
+        _syncError = 'No se guardó el cambio: ${describeError(e)}';
+        await load();
+      }
+    });
+  }
+
+  /// Mensaje legible de un error de la base o de la conexión.
+  static String describeError(Object e) {
+    if (e is PostgrestException) {
+      if (e.message.contains('citas_cabina_sin_traslape')) {
+        return 'la cabina ya está ocupada en ese horario.';
+      }
+      if (e.code == '42501') return 'tu cuenta no tiene permiso para hacerlo.';
+      return e.message;
+    }
+    if (e is StateError) return e.message;
+    final text = e.toString();
+    if (text.contains('SocketException') || text.contains('ClientException')) {
+      return 'no hay conexión con el servidor.';
+    }
+    return text;
+  }
+
+  // Resolución de nombres → ids: la app enlaza por nombre y la base por id.
+
+  String _clientIdOf(AppointmentModel a) {
+    if (a.clientId != null) return a.clientId!;
+    final byName = _clients.where((c) => c.name == a.clientName).toList();
+    final match =
+        byName
+            .where(
+              (c) =>
+                  (c.phone.isNotEmpty && c.phone == a.clientPhone) ||
+                  (c.email.isNotEmpty && c.email == a.clientEmail),
+            )
+            .firstOrNull ??
+        byName.firstOrNull;
+    if (match == null) {
+      throw StateError('no se encontró la clienta ${a.clientName}.');
+    }
+    return match.id;
+  }
+
+  String _workerIdOf(String name) =>
+      _workers.where((w) => w.name == name).firstOrNull?.id ??
+      (throw StateError('no se encontró a la especialista $name.'));
+
+  String _serviceIdOf(String name) =>
+      _services.where((s) => s.name == name).firstOrNull?.id ??
+      (throw StateError('no se encontró el servicio $name.'));
+
+  List<String> _serviceIdsOf(Iterable<String> names) => [
+    for (final n in names)
+      if (_services.where((s) => s.name == n).firstOrNull case final s?) s.id,
+  ];
+
+  AppointmentDraft _draftOf(AppointmentModel a) => AppointmentDraft(
+    id: a.id,
+    clientId: _clientIdOf(a),
+    serviceId: _serviceIdOf(a.serviceName),
+    workerId: _workerIdOf(a.workerName),
+    cabinName: a.cabinNumber,
+    day: a.date,
+    time: a.time,
+    durationMinutes: a.durationMinutes,
+    price: a.totalAmount,
+    status: a.status,
+    notes: a.notes,
+  );
 
   /// Reemplaza los datos en memoria por los que llegan de la base de datos.
   /// Solo se reemplazan las listas que se pasen.
@@ -64,7 +245,13 @@ class SpaDataService extends ChangeNotifier {
       _promotions[index] = promo;
     }
     notifyListeners();
+    _savePromotion(promo);
   }
+
+  void _savePromotion(PromotionModel promo) => _persist(
+    (r) =>
+        r.savePromotion(promo, serviceIds: _serviceIdsOf(promo.serviceNames)),
+  );
 
   /// Altera el estado de la promoción y devuelve el nuevo estado. Una
   /// promoción finalizada no se reactiva desde aquí (devuelve null): hay que
@@ -75,21 +262,21 @@ class SpaDataService extends ChangeNotifier {
     final next = _promotions[index].status == 'Activa' ? 'Pausada' : 'Activa';
     _promotions[index] = _promotions[index].copyWith(status: next);
     notifyListeners();
+    _savePromotion(_promotions[index]);
     return next;
   }
 
   void duplicatePromotion(String id) {
     final index = _promotions.indexWhere((p) => p.id == id);
     if (index == -1) return;
-    _promotions.insert(
-      index + 1,
-      _promotions[index].copyWith(
-        id: 'promo-${DateTime.now().millisecondsSinceEpoch}',
-        name: '${_promotions[index].name} (copia)',
-        status: 'Pausada',
-      ),
+    final copy = _promotions[index].copyWith(
+      id: newId(),
+      name: '${_promotions[index].name} (copia)',
+      status: 'Pausada',
     );
+    _promotions.insert(index + 1, copy);
     notifyListeners();
+    _savePromotion(copy);
   }
 
   /// Pagos a personal, del más reciente al más antiguo.
@@ -102,18 +289,19 @@ class SpaDataService extends ChangeNotifier {
     required String method,
     required double amount,
   }) {
-    _staffPayments.insert(
-      0,
-      StaffPaymentModel(
-        id: 'sp-${DateTime.now().millisecondsSinceEpoch}',
-        workerName: workerName,
-        concept: concept,
-        method: method,
-        amount: amount,
-        date: DateTime.now(),
-      ),
+    final payment = StaffPaymentModel(
+      id: newId(),
+      workerName: workerName,
+      concept: concept,
+      method: method,
+      amount: amount,
+      date: DateTime.now(),
     );
+    _staffPayments.insert(0, payment);
     notifyListeners();
+    _persist(
+      (r) => r.addStaffPayment(payment, workerId: _workerIdOf(workerName)),
+    );
   }
 
   // Getters
@@ -134,29 +322,40 @@ class SpaDataService extends ChangeNotifier {
   void addAppointment(AppointmentModel newAppointment) {
     _appointments.insert(0, newAppointment);
     notifyListeners();
+    _persist((r) => r.saveAppointment(_draftOf(newAppointment)));
   }
 
+  /// Guarda la cita completa tal como quedó (formulario de edición).
   void updateAppointment(AppointmentModel updated) {
-    final index = _appointments.indexWhere((a) => a.id == updated.id);
-    if (index != -1) {
-      final wasFinished = _appointments[index].status == 'Finalizada';
-      _appointments[index] = updated;
-      // Al finalizar la atención se registra la visita en la ficha de la
-      // clienta (las citas enlazan por nombre mientras no haya IDs reales).
-      if (!wasFinished && updated.status == 'Finalizada') {
-        final c = _clients.indexWhere((c) => c.name == updated.clientName);
-        if (c != -1) {
-          // Se conserva la visita más reciente (finalizar una cita atrasada
-          // no debe retroceder la última visita).
-          final last = _clients[c].lastVisit;
-          _clients[c] = _clients[c].copyWith(
-            totalVisits: _clients[c].totalVisits + 1,
-            lastVisit: updated.date.isAfter(last) ? updated.date : last,
-          );
-        }
-      }
-      notifyListeners();
+    if (_replaceAppointment(updated)) {
+      _persist((r) => r.saveAppointment(_draftOf(updated)));
     }
+  }
+
+  /// Reemplaza la cita en memoria (sin guardar). Devuelve si existía.
+  bool _replaceAppointment(AppointmentModel updated) {
+    final index = _appointments.indexWhere((a) => a.id == updated.id);
+    if (index == -1) return false;
+    final wasFinished = _appointments[index].status == 'Finalizada';
+    _appointments[index] = updated;
+    // Al finalizar la atención se registra la visita en la ficha de la
+    // clienta (por id si la cita lo tiene; si no, por nombre).
+    if (!wasFinished && updated.status == 'Finalizada') {
+      final c = updated.clientId != null
+          ? _clients.indexWhere((c) => c.id == updated.clientId)
+          : _clients.indexWhere((c) => c.name == updated.clientName);
+      if (c != -1) {
+        // Se conserva la visita más reciente (finalizar una cita atrasada
+        // no debe retroceder la última visita).
+        final last = _clients[c].lastVisit;
+        _clients[c] = _clients[c].copyWith(
+          totalVisits: _clients[c].totalVisits + 1,
+          lastVisit: updated.date.isAfter(last) ? updated.date : last,
+        );
+      }
+    }
+    notifyListeners();
+    return true;
   }
 
   void rescheduleAppointment(
@@ -180,6 +379,8 @@ class SpaDataService extends ChangeNotifier {
         cabinNumber: cabin,
       );
       notifyListeners();
+      final moved = _appointments[index];
+      _persist((r) => r.saveAppointment(_draftOf(moved)));
     }
   }
 
@@ -191,6 +392,7 @@ class SpaDataService extends ChangeNotifier {
         cancellationReason: reason,
       );
       notifyListeners();
+      _persist((r) => r.setAppointmentStatus(id, 'Cancelada', reason: reason));
     }
   }
 
@@ -207,6 +409,7 @@ class SpaDataService extends ChangeNotifier {
       startedAt: time,
     );
     notifyListeners();
+    _persist((r) => r.startAppointment(id));
     return time;
   }
 
@@ -218,7 +421,8 @@ class SpaDataService extends ChangeNotifier {
     final apt = _appointments[index];
     if (apt.status != 'En curso' || apt.balanceDue > 0) return null;
     final time = nowHm();
-    updateAppointment(apt.copyWith(status: 'Finalizada', finishedAt: time));
+    _replaceAppointment(apt.copyWith(status: 'Finalizada', finishedAt: time));
+    _persist((r) => r.finishAppointment(id));
     return time;
   }
 
@@ -270,7 +474,8 @@ class SpaDataService extends ChangeNotifier {
           return 'Solo se puede finalizar una cita en curso.';
         }
       default:
-        updateAppointment(apt.copyWith(status: newStatus));
+        _replaceAppointment(apt.copyWith(status: newStatus));
+        _persist((r) => r.setAppointmentStatus(id, newStatus));
     }
     return null;
   }
@@ -294,7 +499,7 @@ class SpaDataService extends ChangeNotifier {
         current.totalAmount,
       );
       final newPayment = PaymentModel(
-        id: 'pay-${DateTime.now().millisecondsSinceEpoch}',
+        id: newId(),
         appointmentId: appointmentId,
         amount: amount,
         paymentMethod: paymentMethod,
@@ -320,6 +525,10 @@ class SpaDataService extends ChangeNotifier {
         payments: updatedPayments,
       );
       notifyListeners();
+      _persist((r) => r.registerPayment(newPayment));
+      if (newStatus != current.status) {
+        _persist((r) => r.setAppointmentStatus(appointmentId, newStatus));
+      }
     }
   }
 
@@ -328,6 +537,7 @@ class SpaDataService extends ChangeNotifier {
   void addClient(ClientModel client) {
     _clients.insert(0, client);
     notifyListeners();
+    _persist((r) => r.saveClient(client));
   }
 
   void updateClient(ClientModel client) {
@@ -341,11 +551,12 @@ class SpaDataService extends ChangeNotifier {
         final a = _appointments[i];
         // Además del nombre se exige teléfono o correo iguales (y no vacíos)
         // para no tocar las citas de otra clienta con el mismo nombre.
-        final samePhone =
-            old.phone.isNotEmpty && a.clientPhone == old.phone;
-        final sameEmail =
-            old.email.isNotEmpty && a.clientEmail == old.email;
-        if (a.clientName == old.name && (samePhone || sameEmail)) {
+        final samePhone = old.phone.isNotEmpty && a.clientPhone == old.phone;
+        final sameEmail = old.email.isNotEmpty && a.clientEmail == old.email;
+        final sameClient = a.clientId != null
+            ? a.clientId == old.id
+            : a.clientName == old.name && (samePhone || sameEmail);
+        if (sameClient) {
           _appointments[i] = a.copyWith(
             clientName: client.name,
             clientPhone: client.phone,
@@ -354,6 +565,7 @@ class SpaDataService extends ChangeNotifier {
         }
       }
       notifyListeners();
+      _persist((r) => r.saveClient(client));
     }
   }
 
@@ -362,6 +574,7 @@ class SpaDataService extends ChangeNotifier {
   void addService(ServiceModel service) {
     _services.add(service);
     notifyListeners();
+    _persist((r) => r.saveService(service));
   }
 
   void updateService(ServiceModel service) {
@@ -384,16 +597,19 @@ class SpaDataService extends ChangeNotifier {
         }
       }
       notifyListeners();
+      _persist((r) => r.saveService(service));
     }
   }
 
   void toggleServiceStatus(String id) {
     final index = _services.indexWhere((s) => s.id == id);
     if (index != -1) {
-      _services[index] = _services[index].copyWith(
+      final toggled = _services[index].copyWith(
         isActive: !_services[index].isActive,
       );
+      _services[index] = toggled;
       notifyListeners();
+      _persist((r) => r.saveService(toggled));
     }
   }
 
@@ -402,7 +618,12 @@ class SpaDataService extends ChangeNotifier {
   void addWorker(WorkerModel worker) {
     _workers.add(worker);
     notifyListeners();
+    _saveWorker(worker);
   }
+
+  void _saveWorker(WorkerModel worker) => _persist(
+    (r) => r.saveWorker(worker, serviceIds: _serviceIdsOf(worker.specialties)),
+  );
 
   void updateWorker(WorkerModel worker) {
     final index = _workers.indexWhere((w) => w.id == worker.id);
@@ -428,6 +649,7 @@ class SpaDataService extends ChangeNotifier {
         }
       }
       notifyListeners();
+      _saveWorker(worker);
     }
   }
 
@@ -467,8 +689,14 @@ class SpaDataService extends ChangeNotifier {
     return null;
   }
 
-  /// Cabinas del spa, en el orden en que se asignan.
+  /// Cabinas del spa por omisión, en el orden en que se asignan (sin
+  /// conexión). Con la base conectada se usan las de la tabla `cabinas`.
   static const cabins = ['Cabina 1', 'Cabina 2', 'Cabina 3 - Suite'];
+
+  List<String> _cabins = [...cabins];
+
+  /// Cabinas disponibles para asignar.
+  List<String> get cabinNames => UnmodifiableListView(_cabins);
 
   /// Primera cabina libre en el bloque indicado (se prueba antes
   /// [preferredCabin], si se indica). Null si están todas ocupadas.
@@ -478,7 +706,7 @@ class SpaDataService extends ChangeNotifier {
     required int durationMinutes,
     String? ignoreId,
     String? preferredCabin,
-  }) => [?preferredCabin, ...cabins]
+  }) => [?preferredCabin, ..._cabins]
       .where(
         (c) =>
             findScheduleConflict(
@@ -613,9 +841,9 @@ class SpaDataService extends ChangeNotifier {
   /// Ordenadas por día y hora.
   List<AppointmentModel> leaveConflicts(ScheduleRequestModel req) =>
       _leaveConflictsOf(req).toList()..sort((a, b) {
-        final byDay = DateUtils.dateOnly(a.date).compareTo(
-          DateUtils.dateOnly(b.date),
-        );
+        final byDay = DateUtils.dateOnly(
+          a.date,
+        ).compareTo(DateUtils.dateOnly(b.date));
         return byDay != 0 ? byDay : a.time.compareTo(b.time);
       });
 
@@ -667,6 +895,7 @@ class SpaDataService extends ChangeNotifier {
   void createScheduleRequest(ScheduleRequestModel request) {
     _scheduleRequests.insert(0, request);
     notifyListeners();
+    _persist((r) => r.createScheduleRequest(request));
   }
 
   final List<String> _adminNotes = [];
@@ -689,6 +918,8 @@ class SpaDataService extends ChangeNotifier {
     // Solo se resuelven solicitudes aún pendientes.
     if (index != -1 && _scheduleRequests[index].status == 'Pendiente') {
       final req = _scheduleRequests[index];
+      final reassigned = <String>[];
+      WorkerModel? reassignedWorker;
 
       // Con terapeuta sustituta se reasignan todas las citas que caen dentro
       // del permiso (no solo la detectada al crear la solicitud).
@@ -696,7 +927,7 @@ class SpaDataService extends ChangeNotifier {
       // pudo reagendarse o reasignarse después y ya no estar afectada.
       if (reassignedWorkerName != null) {
         final ids = leaveConflicts(req).map((a) => a.id).toSet();
-        final reassignedWorker = _workers
+        reassignedWorker = _workers
             .where((w) => w.name == reassignedWorkerName)
             .firstOrNull;
         if (reassignedWorker != null) {
@@ -715,6 +946,7 @@ class SpaDataService extends ChangeNotifier {
               notes:
                   '${a.notes} [Reasignada por permiso de ${req.workerName}: ${req.reasonCategory}]',
             );
+            reassigned.add(a.id);
           }
         }
       }
@@ -730,6 +962,16 @@ class SpaDataService extends ChangeNotifier {
             : '${req.workerName}: aprobación directa sin conflicto de agenda',
       );
       notifyListeners();
+      final replacementId = reassignedWorker?.id;
+      _persist(
+        (r) => r.resolveScheduleRequest(
+          id: requestId,
+          approved: true,
+          response: adminResponse,
+          replacementWorkerId: replacementId,
+          reassignedAppointmentIds: reassigned,
+        ),
+      );
     }
   }
 
@@ -744,6 +986,13 @@ class SpaDataService extends ChangeNotifier {
         '${_scheduleRequests[index].workerName}: solicitud rechazada',
       );
       notifyListeners();
+      _persist(
+        (r) => r.resolveScheduleRequest(
+          id: requestId,
+          approved: false,
+          response: adminResponse,
+        ),
+      );
     }
   }
 }

@@ -1,3 +1,4 @@
+import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -484,7 +485,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
               if (editing == null) {
                 spa.addWorker(
                   WorkerModel(
-                    id: 'w-${DateTime.now().millisecondsSinceEpoch}',
+                    id: newId(),
                     name: n,
                     roleName: r,
                     email: '',

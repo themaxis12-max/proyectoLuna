@@ -1,3 +1,4 @@
+import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -198,7 +199,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
         return;
       }
       created = ClientModel(
-        id: 'c-${DateTime.now().millisecondsSinceEpoch}',
+        id: newId(),
         name: _name.text.trim(),
         email: _email.text.trim(),
         phone: _phone.text.trim(),
@@ -331,7 +332,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     }
 
     final apt = AppointmentModel(
-      id: 'apt-${DateTime.now().millisecondsSinceEpoch}',
+      id: newId(),
       clientName: clientName,
       clientPhone: clientPhone,
       clientEmail: clientEmail,
@@ -1123,7 +1124,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
     final cabin = slot.cabin!;
     spa.addAppointment(
       AppointmentModel(
-        id: 'apt-${DateTime.now().millisecondsSinceEpoch}',
+        id: newId(),
         clientName: c.name,
         clientPhone: c.phone,
         clientEmail: c.email,

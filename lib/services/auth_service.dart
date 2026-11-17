@@ -27,6 +27,14 @@ class AuthService extends ChangeNotifier {
   bool get isAdmin => _currentUser?.isAdmin ?? false;
   bool get isSpecialist => _currentUser?.isSpecialist ?? false;
 
+  bool _demo = false;
+
+  /// Sesión abierta con el acceso de demostración (sin Supabase).
+  bool get isDemoSession => _demo && _currentUser != null;
+
+  /// Id de la cuenta de Supabase con sesión real (null en demostración).
+  String? get sessionUserId => _demo ? null : _currentUser?.id;
+
   Future<void> _restoreSession() async {
     try {
       final user = _client.auth.currentUser;
@@ -58,9 +66,21 @@ class AuthService extends ChangeNotifier {
         'Este rol todavía no tiene acceso a la aplicación.',
       );
     }
+    // La agenda de una especialista se enlaza por el nombre de su ficha de
+    // trabajador, que puede escribirse distinto que el de su perfil.
+    var name = profile['nombre'] as String;
+    if (role == UserRole.especialista) {
+      final worker = await _client
+          .from('trabajadores')
+          .select('nombre')
+          .eq('perfil_id', user.id)
+          .maybeSingle();
+      if (worker?['nombre'] case final String workerName) name = workerName;
+    }
+    _demo = false;
     _currentUser = UserModel(
       id: user.id,
-      name: profile['nombre'] as String,
+      name: name,
       email: user.email ?? '',
       role: role,
     );
@@ -89,6 +109,7 @@ class AuthService extends ChangeNotifier {
 
   void loginDemo({required bool admin}) {
     if (!demoAccessAvailable) return;
+    _demo = true;
     _currentUser = admin ? UserModel.adminElena : UserModel.specialistMartin;
     notifyListeners();
   }
@@ -99,6 +120,7 @@ class AuthService extends ChangeNotifier {
     } catch (_) {
       // Sin conexión (o en modo demostración) igual se cierra la sesión local.
     }
+    _demo = false;
     _currentUser = null;
     notifyListeners();
   }

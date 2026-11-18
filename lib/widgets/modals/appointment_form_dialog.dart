@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -143,7 +144,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = SpaClock.now();
     _date = DateTime(now.year, now.month, now.day);
     final e = widget.editing;
     final services = _services;
@@ -238,7 +239,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
         status: 'Activa',
         totalVisits: 0,
-        lastVisit: DateTime.now(),
+        lastVisit: SpaClock.now(),
       );
       clientName = created.name;
       clientPhone = created.phone;
@@ -785,7 +786,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                           DateFormat('dd/MM/yyyy').format(_date),
                           Icons.calendar_today,
                           () async {
-                            final now = DateTime.now();
+                            final now = SpaClock.now();
                             final today = DateTime(now.year, now.month, now.day);
                             final first = _date.isBefore(today) ? _date : today;
                             final picked = await showDatePicker(
@@ -1114,7 +1115,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = SpaClock.now();
     _date = DateTime(now.year, now.month, now.day + 1);
     _service = widget.spa.services.where((s) => s.isActive).firstOrNull;
     _workerName = _options.firstOrNull?.name;
@@ -1410,7 +1411,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
                                 DateFormat('dd/MM/yyyy').format(_date),
                                 Icons.calendar_today,
                                 () async {
-                                  final now = DateTime.now();
+                                  final now = SpaClock.now();
                                   final today = DateTime(
                                     now.year,
                                     now.month,

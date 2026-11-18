@@ -1,3 +1,4 @@
+import 'spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -66,7 +67,7 @@ DateTime laterDate(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
 
 /// Hora actual como "HH:mm".
 String nowHm() {
-  final n = DateTime.now();
+  final n = SpaClock.now();
   return formatHm(n.hour * 60 + n.minute);
 }
 

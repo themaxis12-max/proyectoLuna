@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -79,7 +80,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final spaData = context.watch<SpaDataService>();
     final auth = context.watch<AuthService>();
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final today = DateTime(now.year, now.month, now.day);
     bool isToday(DateTime d) => DateUtils.isSameDay(d, now);
 
@@ -554,7 +555,7 @@ class _WelcomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = capFirst(
-      DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(DateTime.now()),
+      DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(SpaClock.now()),
     );
 
     final left = Column(
@@ -1275,7 +1276,7 @@ class _UpcomingCardState extends State<_UpcomingCard> {
   bool _hover = false;
 
   String _dayLabel(DateTime date) {
-    final now = DateTime.now();
+    final now = SpaClock.now();
     // Se compara en UTC para que un cambio de horario no altere los días.
     final today = DateTime.utc(now.year, now.month, now.day);
     final day = DateTime.utc(date.year, date.month, date.day);

@@ -6,6 +6,7 @@ import '../core/utils/format.dart';
 import '../services/auth_service.dart';
 import '../services/spa_data_service.dart';
 import 'design_scale.dart';
+import 'modals/change_password_dialog.dart';
 
 /// Barra lateral con el ancho del diseño: 256 px en ventanas anchas y 220 px
 /// en las demás (se construyó a 220 px y se amplía con [DesignScale]).
@@ -328,6 +329,20 @@ class AppSidebar extends StatelessWidget {
             ),
             onPressed: () => _showLogoutDialog(context, auth),
           ),
+        ),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: isAdmin ? _text : Colors.white70,
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            minimumSize: const Size(0, 22),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: const Icon(Icons.key_outlined, size: 11),
+          label: Text(
+            'Cambiar contraseña',
+            style: GoogleFonts.plusJakartaSans(fontSize: 9.5),
+          ),
+          onPressed: () => showChangePasswordDialog(context, auth),
         ),
       ],
     );

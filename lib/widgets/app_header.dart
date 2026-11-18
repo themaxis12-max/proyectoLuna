@@ -1,3 +1,4 @@
+import '../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -21,7 +22,7 @@ class AppHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final user = auth.currentUser;
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final formattedDate = DateFormat("EEEE, d 'de' MMMM", 'es_ES').format(now);
     final capitalizedDate = formattedDate.isNotEmpty
         ? formattedDate[0].toUpperCase() + formattedDate.substring(1)

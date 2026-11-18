@@ -1,3 +1,4 @@
+import '../core/utils/spa_clock.dart';
 import 'dart:async';
 import 'dart:collection';
 
@@ -198,6 +199,22 @@ class SpaDataService extends ChangeNotifier {
     return null;
   }
 
+  /// Asigna una contraseña nueva a la cuenta de [worker]. Devuelve null si
+  /// se cambió, o el motivo por el que no.
+  Future<String?> resetStaffPassword(
+    WorkerModel worker, {
+    required String password,
+  }) async {
+    final repo = _repo;
+    if (repo == null) return 'no hay conexión con la base de datos.';
+    try {
+      await repo.resetStaffPassword(workerId: worker.id, password: password);
+      return null;
+    } catch (e) {
+      return describeError(e);
+    }
+  }
+
   /// Ficha de especialista vinculada a la cuenta [profileId] (si hay).
   WorkerModel? workerForProfile(String profileId) =>
       _workers.where((w) => w.profileId == profileId).firstOrNull;
@@ -221,7 +238,7 @@ class SpaDataService extends ChangeNotifier {
       if (s.cabins.isNotEmpty) _cabins = [...s.cabins];
       _categories = [...s.categories];
       _staffAccounts = [...s.staffAccounts];
-      _lastRefresh = DateTime.now();
+      _lastRefresh = SpaClock.now();
       _loadError = null;
     } catch (e) {
       _loadError = describeError(e);
@@ -398,7 +415,7 @@ class SpaDataService extends ChangeNotifier {
       concept: concept,
       method: method,
       amount: amount,
-      date: DateTime.now(),
+      date: SpaClock.now(),
     );
     _staffPayments.insert(0, payment);
     notifyListeners();
@@ -607,8 +624,8 @@ class SpaDataService extends ChangeNotifier {
         amount: amount,
         paymentMethod: paymentMethod,
         type: type,
-        date: DateTime.now(),
-        receiptNumber: 'REC-${DateTime.now().millisecondsSinceEpoch % 100000}',
+        date: SpaClock.now(),
+        receiptNumber: 'REC-${SpaClock.now().millisecondsSinceEpoch % 100000}',
         notes: notes,
       );
 
@@ -909,7 +926,7 @@ class SpaDataService extends ChangeNotifier {
     if (start == null) return 'La hora indicada no es válida.';
     final end = start + durationMinutes;
 
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
     if (day.isBefore(today)) {

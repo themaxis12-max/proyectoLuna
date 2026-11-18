@@ -101,6 +101,13 @@ abstract class SpaRepository {
     required String password,
   });
 
+  /// Asigna una contraseña nueva a la cuenta vinculada a la especialista
+  /// [workerId] (cuando la olvidó). Lanza una excepción con el motivo.
+  Future<void> resetStaffPassword({
+    required String workerId,
+    required String password,
+  });
+
   /// Llama a [onChange] cada vez que se guarda algo en la base (desde esta u
   /// otra computadora). Devuelve la función para dejar de escuchar.
   void Function() listenForChanges(void Function() onChange);

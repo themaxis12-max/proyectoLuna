@@ -45,6 +45,12 @@ class FakeRepository implements SpaRepository {
     required String password,
   }) => _record('createAccount $workerId $email');
 
+  @override
+  Future<void> resetStaffPassword({
+    required String workerId,
+    required String password,
+  }) => _record('resetPassword $workerId');
+
   /// Simula el aviso de Realtime de otra computadora.
   void Function()? notifyChange;
   bool listening = false;

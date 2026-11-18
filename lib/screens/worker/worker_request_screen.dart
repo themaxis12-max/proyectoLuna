@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -114,7 +115,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
   }
 
   DateTime get _today {
-    final n = DateTime.now();
+    final n = SpaClock.now();
     return DateTime(n.year, n.month, n.day);
   }
 
@@ -196,7 +197,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
       reasonCategory: _type!,
       justification: reason,
       status: 'Pendiente',
-      createdAt: DateTime.now(),
+      createdAt: SpaClock.now(),
     );
     // No se duplican permisos: se rechaza si ya hay otra solicitud vigente
     // (pendiente o aprobada) que se cruza con estas fechas y horario.
@@ -239,7 +240,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     final mine = spa.scheduleRequests
         .where((r) => r.workerName == workerName)
         .toList();
-    final year = DateTime.now().year;
+    final year = SpaClock.now().year;
     final usedDays = mine
         .where((r) => r.status == 'Aprobada' && r.requestDate.year == year)
         .fold<int>(0, (s, r) => s + r.dayCount);

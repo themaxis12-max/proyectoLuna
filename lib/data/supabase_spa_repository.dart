@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/utils/spa_clock.dart';
 import '../models/client_model.dart';
 import '../models/payment_model.dart';
 import '../models/promotion_model.dart';
@@ -92,6 +93,8 @@ class SupabaseSpaRepository implements SpaRepository {
       );
 
     final config = results[9] as Row?;
+    // La zona del spa se fija antes de convertir las fechas de las filas.
+    SpaClock.setZone(config?['zona_horaria'] as String?);
     final defaultHours = config == null
         ? ''
         : '${formatTime(config['hora_apertura'])} - ${formatTime(config['hora_cierre'])}';
@@ -155,15 +158,36 @@ class SupabaseSpaRepository implements SpaRepository {
   }) async {
     // La función del servidor tiene la clave secreta necesaria para crear
     // usuarios (ver supabase/functions/crear-cuenta-trabajador).
+    await _invoke('crear-cuenta-trabajador', {
+      'trabajador_id': workerId,
+      'email': email,
+      'password': password,
+    });
+  }
+
+  @override
+  Future<void> resetStaffPassword({
+    required String workerId,
+    required String password,
+  }) => _invoke('restablecer-contrasena-trabajador', {
+    'trabajador_id': workerId,
+    'password': password,
+  });
+
+  /// Llama a una función del servidor; si responde con error, lanza su
+  /// mensaje (ya viene en español).
+  Future<void> _invoke(String function, Map<String, dynamic> body) async {
     try {
-      await _db.functions.invoke(
-        'crear-cuenta-trabajador',
-        body: {'trabajador_id': workerId, 'email': email, 'password': password},
-      );
+      await _db.functions.invoke(function, body: body);
     } on FunctionException catch (e) {
       final details = e.details;
       final message = details is Map ? details['error'] as String? : null;
-      throw StateError(message ?? 'el servidor respondió ${e.status}.');
+      throw StateError(
+        message ??
+            (e.status == 404
+                ? 'la función "$function" no está instalada en Supabase.'
+                : 'el servidor respondió ${e.status}.'),
+      );
     }
   }
 
@@ -364,7 +388,7 @@ class SupabaseSpaRepository implements SpaRepository {
     'concepto': payment.concept.trim(),
     'metodo': staffMethodToDb(payment.method),
     'monto': payment.amount,
-    'fecha_pago': payment.date.toUtc().toIso8601String(),
+    'fecha_pago': toDbInstant(payment.date),
     'registrado_por': _db.auth.currentUser?.id,
   });
 }

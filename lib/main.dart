@@ -3,6 +3,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/spa_clock.dart';
 import 'data/supabase_spa_repository.dart';
 import 'widgets/design_scale.dart';
 import 'screens/admin/admin_shell.dart';
@@ -14,6 +15,8 @@ import 'services/spa_data_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es_ES', null);
+  // Fechas y horas en la zona del spa, no en la de la computadora.
+  SpaClock.init();
   await Supabase.initialize(
     url: const String.fromEnvironment(
       'SUPABASE_URL',

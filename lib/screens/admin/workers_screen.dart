@@ -768,8 +768,13 @@ class _WorkersScreenState extends State<WorkersScreen> {
 
   /// Crea el usuario y la contraseña con que la especialista inicia sesión.
   /// La cuenta se crea en el servidor de Supabase y queda vinculada a la
-  /// ficha, así ve su agenda al entrar.
-  void _openCreateAccount(SpaDataService spa, WorkerModel w) {
+  /// ficha, así ve su agenda al entrar. Con [reset], solo le asigna una
+  /// contraseña nueva a la cuenta que ya tiene (cuando la olvidó).
+  void _openCreateAccount(
+    SpaDataService spa,
+    WorkerModel w, {
+    bool reset = false,
+  }) {
     final email = TextEditingController(text: w.email);
     final password = TextEditingController();
     final confirm = TextEditingController();
@@ -787,7 +792,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
             final mail = email.text.trim();
             final pass = password.text;
             final problem = switch (null) {
-              _ when !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail) =>
+              _
+                  when !reset &&
+                      !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail) =>
                 'Escribe un correo válido.',
               _ when pass.length < 8 =>
                 'La contraseña debe tener al menos 8 caracteres.',
@@ -802,51 +809,61 @@ class _WorkersScreenState extends State<WorkersScreen> {
               saving = true;
               error = null;
             });
-            final result = await spa.createStaffAccount(
-              w,
-              email: mail,
-              password: pass,
-            );
+            final result = reset
+                ? await spa.resetStaffPassword(w, password: pass)
+                : await spa.createStaffAccount(w, email: mail, password: pass);
             if (!ctx.mounted) return;
             if (result != null) {
               setModal(() {
                 saving = false;
-                error = 'No se creó la cuenta: $result';
+                error = reset
+                    ? 'No se cambió la contraseña: $result'
+                    : 'No se creó la cuenta: $result';
               });
               return;
             }
             Navigator.of(ctx).pop();
             _toast(
-              'Cuenta creada. ${w.name} ya puede iniciar sesión como '
-              'especialista con $mail.',
+              reset
+                  ? 'Contraseña restablecida. Entrégasela a ${w.name}; '
+                        'podrá cambiarla desde "Cambiar contraseña".'
+                  : 'Cuenta creada. ${w.name} ya puede iniciar sesión como '
+                        'especialista con $mail.',
             );
           }
 
           return _dialogShell(
-            icon: Icons.key_outlined,
-            title: 'Crear cuenta de acceso',
+            icon: reset ? Icons.lock_reset_outlined : Icons.key_outlined,
+            title: reset ? 'Restablecer contraseña' : 'Crear cuenta de acceso',
             subtitle: w.name,
             maxWidth: 460,
             body: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Con este correo y contraseña la especialista inicia sesión '
-                  'y ve su agenda. Entrégale la contraseña en persona; podrá '
-                  'cambiarla más adelante.',
+                  reset
+                      ? 'La contraseña anterior deja de funcionar. Entrégale la '
+                            'nueva en persona; podrá cambiarla desde "Cambiar '
+                            'contraseña" al iniciar sesión.'
+                      : 'Con este correo y contraseña la especialista inicia '
+                            'sesión y ve su agenda. Entrégale la contraseña en '
+                            'persona; podrá cambiarla desde "Cambiar '
+                            'contraseña".',
                   style: _caption(),
                 ),
                 const SizedBox(height: 14),
-                _label('Correo *'),
-                TextField(
-                  controller: email,
-                  enabled: !saving,
-                  keyboardType: TextInputType.emailAddress,
-                  style: _sans(13, color: _P.text),
-                  decoration: _deco('nombre@lunaspa.mx'),
-                ),
-                const SizedBox(height: 12),
-                _label('Contraseña inicial *'),
+                if (!reset) ...[
+                  _label('Correo *'),
+                  TextField(
+                    controller: email,
+                    enabled: !saving,
+                    keyboardType: TextInputType.emailAddress,
+                    style: _sans(13, color: _P.text),
+                    decoration: _deco('nombre@lunaspa.mx'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _label(reset ? 'Contraseña nueva *' : 'Contraseña inicial *'),
                 TextField(
                   controller: password,
                   enabled: !saving,
@@ -889,7 +906,11 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 primary: false,
               ),
               _button(
-                saving ? 'Creando cuenta…' : 'Crear cuenta',
+                saving
+                    ? 'Guardando…'
+                    : reset
+                    ? 'Restablecer'
+                    : 'Crear cuenta',
                 saving ? () {} : submit,
               ),
             ],
@@ -1205,6 +1226,8 @@ class _WorkersScreenState extends State<WorkersScreen> {
                         _openQuickServices(spa, w);
                       case 'cuenta':
                         _openCreateAccount(spa, w);
+                      case 'clave':
+                        _openCreateAccount(spa, w, reset: true);
                       case 'estado':
                         _toggleStatus(spa, w);
                     }
@@ -1222,6 +1245,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
                         'cuenta',
                         Icons.key_outlined,
                         'Crear cuenta de acceso',
+                      ),
+                    if (spa.isConnected && w.profileId != null)
+                      _menuItem(
+                        'clave',
+                        Icons.lock_reset_outlined,
+                        'Restablecer contraseña',
                       ),
                     const PopupMenuDivider(),
                     _menuItem(

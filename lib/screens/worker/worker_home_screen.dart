@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ class WorkerHomeScreen extends StatelessWidget {
     final spaData = context.watch<SpaDataService>();
     final workerName = auth.currentUser?.name ?? '';
 
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final appointments =
         spaData.appointments
             .where(
@@ -532,7 +533,7 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final date = capWords(
       DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(now),
     );

@@ -6,6 +6,7 @@
 // con zona horaria. Todo lo que cruza de un lado al otro pasa por aquí.
 
 import '../core/utils/format.dart';
+import '../core/utils/spa_clock.dart';
 import '../models/appointment_model.dart';
 import '../models/client_model.dart';
 import '../models/payment_model.dart';
@@ -138,19 +139,20 @@ String staffMethodFromDb(String metodo) =>
 // Fechas y horas
 // ---------------------------------------------------------------------------
 
-/// Día local + "HH:mm" (+ [plusMinutes]) → marca de tiempo UTC en ISO 8601
-/// para la base.
+/// Día + "HH:mm" (+ [plusMinutes]) en la hora del spa → marca de tiempo UTC
+/// en ISO 8601 para la base.
 String toDbTimestamp(DateTime day, String hhmm, {int plusMinutes = 0}) {
   final minutes = (parseMinutes(hhmm) ?? 0) + plusMinutes;
-  return DateTime(
-    day.year,
-    day.month,
-    day.day,
-  ).add(Duration(minutes: minutes)).toUtc().toIso8601String();
+  // DateTime normaliza los minutos que pasan de 60 (o de medianoche).
+  return toDbInstant(DateTime(day.year, day.month, day.day, 0, minutes));
 }
 
-/// Marca de tiempo de la base → fecha y hora locales.
-DateTime fromDbTimestamp(String value) => DateTime.parse(value).toLocal();
+/// Fecha y hora del spa → marca de tiempo UTC en ISO 8601 para la base.
+String toDbInstant(DateTime wall) => SpaClock.toInstant(wall).toIso8601String();
+
+/// Marca de tiempo de la base → fecha y hora del spa.
+DateTime fromDbTimestamp(String value) =>
+    SpaClock.fromInstant(DateTime.parse(value));
 
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -163,14 +165,13 @@ String hmOfDate(DateTime d) => formatHm(d.hour * 60 + d.minute);
   final range = parseTimeRange(req.timeSlot);
   final first = dayOf(req.requestDate);
   final last = req.lastDay;
-  final start = range == null ? first : first.add(Duration(minutes: range.$1));
+  // Se arma con año/mes/día/minutos (no sumando duraciones) para que un
+  // cambio de horario en la computadora no corra las horas.
+  final start = DateTime(first.year, first.month, first.day, 0, range?.$1 ?? 0);
   final end = range == null
-      ? last.add(const Duration(days: 1))
-      : last.add(Duration(minutes: range.$2));
-  return (
-    inicio: start.toUtc().toIso8601String(),
-    fin: end.toUtc().toIso8601String(),
-  );
+      ? DateTime(last.year, last.month, last.day + 1)
+      : DateTime(last.year, last.month, last.day, 0, range.$2);
+  return (inicio: toDbInstant(start), fin: toDbInstant(end));
 }
 
 /// Inverso de [requestRangeToDb]: primer día, último día (null si es uno
@@ -185,7 +186,7 @@ String hmOfDate(DateTime d) => formatHm(d.hour * 60 + d.minute);
       start.hour == 0 && start.minute == 0 && end.hour == 0 && end.minute == 0;
   final first = dayOf(start);
   final last = fullDays
-      ? dayOf(end.subtract(const Duration(days: 1)))
+      ? DateTime(end.year, end.month, end.day - 1)
       : dayOf(end);
   return (
     first: first,

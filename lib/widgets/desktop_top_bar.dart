@@ -1,3 +1,4 @@
+import '../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -26,7 +27,7 @@ class DesktopTopBar extends StatelessWidget {
     final raw = DateFormat(
       "EEEE, d 'de' MMMM 'de' y",
       'es_ES',
-    ).format(DateTime.now());
+    ).format(SpaClock.now());
     // "Martes, 24 de Octubre de 2024"
     final date = raw
         .split(' ')
@@ -181,6 +182,31 @@ class DesktopTopBar extends StatelessWidget {
             ),
           ],
           const Spacer(),
+          // La app usa la hora del spa; si la computadora está en otra zona
+          // se avisa para que la corrijan (las horas igual se ven bien).
+          if (!SpaClock.deviceMatchesSpa) ...[
+            Tooltip(
+              message:
+                  'La zona horaria de esta computadora no coincide con la del '
+                  'spa (${SpaClock.zoneName}). La app muestra la hora del spa; '
+                  'conviene corregir la zona en la configuración de Windows.',
+              child: Icon(
+                Icons.schedule,
+                size: z(18),
+                color: const Color(0xFFB7791F),
+              ),
+            ),
+            SizedBox(width: z(4)),
+            Text(
+              'Hora del spa',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: z(11),
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFFB7791F),
+              ),
+            ),
+            SizedBox(width: z(12)),
+          ],
           Icon(Icons.calendar_today, size: z(18), color: _textVariant),
           SizedBox(width: z(6)),
           Flexible(

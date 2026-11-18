@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -336,7 +337,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final spa = context.watch<SpaDataService>();
 
     // Periodo elegido: [desde, hasta) en días completos.
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final today = DateTime(now.year, now.month, now.day);
     final weekStart = DateUtils.addDaysToDate(today, 1 - today.weekday);
     final (from, to) = switch (_period) {

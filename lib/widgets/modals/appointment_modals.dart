@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -568,7 +569,7 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
   late String _worker = widget.apt.workerName;
 
   DateTime get _today {
-    final n = DateTime.now();
+    final n = SpaClock.now();
     return DateTime(n.year, n.month, n.day);
   }
 

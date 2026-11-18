@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -453,7 +454,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
                                 status: status,
                                 totalVisits: 0,
-                                lastVisit: DateTime.now(),
+                                lastVisit: SpaClock.now(),
                                 notes: notes.text.trim(),
                               ),
                             );

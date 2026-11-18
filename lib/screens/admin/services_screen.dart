@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -638,7 +639,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     var type = editing?.type ?? _promoTypes.first;
     var status = editing?.status ?? 'Activa';
     var percentMode = false;
-    final now = DateTime.now();
+    final now = SpaClock.now();
     var start = editing?.startDate ?? DateTime(now.year, now.month, now.day);
     var end = editing?.endDate ?? DateUtils.addDaysToDate(start, 30);
     final selected = {...?editing?.serviceNames};

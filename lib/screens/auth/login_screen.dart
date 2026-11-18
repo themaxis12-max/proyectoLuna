@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -481,7 +482,7 @@ class _BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = SpaClock.now();
     final rawDate = DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(now);
     final date = rawDate[0].toUpperCase() + rawDate.substring(1);
     final shift = now.hour < 14

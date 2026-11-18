@@ -1,3 +1,4 @@
+import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -76,7 +77,7 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   _View _view = _View.weekly;
-  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  DateTime _date = DateUtils.dateOnly(SpaClock.now());
   String? _workerFilter; // null = todas
   String _query = '';
   final _searchController = TextEditingController();
@@ -290,7 +291,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   _NavGroup(
                     onPrev: () => _move(-1),
                     onToday: () =>
-                        setState(() => _date = DateUtils.dateOnly(DateTime.now())),
+                        setState(() => _date = DateUtils.dateOnly(SpaClock.now())),
                     onNext: () => _move(1),
                   ),
                   const SizedBox(width: 8),
@@ -854,7 +855,7 @@ class _WeeklyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final days = List.generate(7, (i) => DateUtils.addDaysToDate(weekStart, i));
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(SpaClock.now());
     final weekEnd = days.last;
 
     // Se agrupan citas y permisos por (especialista, día) en una sola pasada,
@@ -1335,7 +1336,7 @@ class _MonthlyView extends StatelessWidget {
     final daysInMonth = DateTime(selected.year, selected.month + 1, 0).day;
     final leading = first.weekday - 1;
     final totalCells = ((leading + daysInMonth) / 7).ceil() * 7;
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(SpaClock.now());
     final monthLabel = capWords(DateFormat('MMMM y', 'es_ES').format(selected));
 
     // Citas por día contadas en una sola pasada.

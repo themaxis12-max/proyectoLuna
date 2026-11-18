@@ -96,6 +96,55 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Cambia la contraseña de la cuenta con sesión. Primero comprueba la
+  /// actual (volviendo a iniciar sesión con ella) para que nadie la cambie
+  /// en una computadora que quedó abierta. Devuelve null si se cambió, o el
+  /// motivo por el que no.
+  Future<String?> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) return 'No hay una sesión abierta.';
+    if (next.length < 8) {
+      return 'La nueva contraseña debe tener al menos 8 caracteres.';
+    }
+    if (next == current) {
+      return 'La nueva contraseña debe ser distinta de la actual.';
+    }
+    try {
+      await _client.auth.signInWithPassword(email: email, password: current);
+    } on AuthException {
+      return 'La contraseña actual no es correcta.';
+    } catch (_) {
+      return 'No se pudo conectar con el servidor. Intenta de nuevo.';
+    }
+    try {
+      await _client.auth.updateUser(UserAttributes(password: next));
+      return null;
+    } on AuthException catch (e) {
+      return describePasswordError(e.message);
+    } catch (_) {
+      return 'No se pudo conectar con el servidor. Intenta de nuevo.';
+    }
+  }
+
+  /// Traduce los mensajes de Supabase Auth sobre contraseñas.
+  static String describePasswordError(String message) {
+    final m = message.toLowerCase();
+    if (m.contains('different from the old')) {
+      return 'La nueva contraseña debe ser distinta de la actual.';
+    }
+    if (m.contains('weak') || m.contains('pwned') || m.contains('known')) {
+      return 'Esa contraseña es muy débil o aparece en filtraciones '
+          'conocidas. Elige otra.';
+    }
+    if (m.contains('at least') || m.contains('characters')) {
+      return 'La contraseña es muy corta. Usa al menos 8 caracteres.';
+    }
+    return 'No se pudo cambiar la contraseña: $message';
+  }
+
   Future<void> logout() async {
     try {
       await _client.auth.signOut();

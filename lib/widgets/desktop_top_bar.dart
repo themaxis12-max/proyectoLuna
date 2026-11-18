@@ -39,7 +39,7 @@ class DesktopTopBar extends StatelessWidget {
     final spa = context.watch<SpaDataService>();
     final (statusText, statusDot, statusBg, statusFg) = switch (spa) {
       _ when !spa.isConnected => (
-        'MODO DEMOSTRACIÓN / SIN GUARDAR',
+        'SIN CONEXIÓN A LA BASE / SIN GUARDAR',
         const Color(0xFFB7791F),
         const Color(0xFFFDE7B0),
         const Color(0xFF7A4E0B),

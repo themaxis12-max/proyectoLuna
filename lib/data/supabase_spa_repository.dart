@@ -148,6 +148,26 @@ class SupabaseSpaRepository implements SpaRepository {
   }
 
   @override
+  Future<void> createStaffAccount({
+    required String workerId,
+    required String email,
+    required String password,
+  }) async {
+    // La función del servidor tiene la clave secreta necesaria para crear
+    // usuarios (ver supabase/functions/crear-cuenta-trabajador).
+    try {
+      await _db.functions.invoke(
+        'crear-cuenta-trabajador',
+        body: {'trabajador_id': workerId, 'email': email, 'password': password},
+      );
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final message = details is Map ? details['error'] as String? : null;
+      throw StateError(message ?? 'el servidor respondió ${e.status}.');
+    }
+  }
+
+  @override
   void Function() listenForChanges(void Function() onChange) {
     // Un solo canal para todo el esquema: cualquier cambio visible para la
     // cuenta (RLS) dispara la recarga. Las tablas publicadas están en la

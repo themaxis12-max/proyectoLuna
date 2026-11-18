@@ -35,8 +35,7 @@ class LunaSpaApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
-        // Con sesión real los datos vienen de Supabase; sin sesión o en el
-        // acceso de demostración quedan solo en memoria.
+        // Con sesión los datos vienen de Supabase; al cerrarla se vacían.
         ChangeNotifierProxyProvider<AuthService, SpaDataService>(
           create: (_) => SpaDataService(),
           update: (_, auth, spa) => spa!

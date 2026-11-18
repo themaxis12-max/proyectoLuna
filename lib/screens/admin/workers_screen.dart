@@ -434,11 +434,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  accounts.isEmpty
-                      ? 'No hay cuentas de especialista libres. Créala en '
-                            'Supabase (Authentication) con rol trabajador.'
-                      : 'Con la cuenta vinculada, la especialista ve su '
-                            'agenda al iniciar sesión.',
+                  'Con la cuenta vinculada, la especialista ve su agenda al '
+                  'iniciar sesión. Para una cuenta nueva, guarda la ficha y '
+                  'usa "Crear cuenta de acceso" en el menú ⋮ de la tarjeta.',
                   style: _caption(),
                 ),
               ],
@@ -768,6 +766,143 @@ class _WorkersScreenState extends State<WorkersScreen> {
     );
   }
 
+  /// Crea el usuario y la contraseña con que la especialista inicia sesión.
+  /// La cuenta se crea en el servidor de Supabase y queda vinculada a la
+  /// ficha, así ve su agenda al entrar.
+  void _openCreateAccount(SpaDataService spa, WorkerModel w) {
+    final email = TextEditingController(text: w.email);
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    var hidden = true;
+    var saving = false;
+    String? error;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: const Color(0xFF25323E).withValues(alpha: 0.4),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          Future<void> submit() async {
+            final mail = email.text.trim();
+            final pass = password.text;
+            final problem = switch (null) {
+              _ when !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(mail) =>
+                'Escribe un correo válido.',
+              _ when pass.length < 8 =>
+                'La contraseña debe tener al menos 8 caracteres.',
+              _ when pass != confirm.text => 'Las contraseñas no coinciden.',
+              _ => null,
+            };
+            if (problem != null) {
+              setModal(() => error = problem);
+              return;
+            }
+            setModal(() {
+              saving = true;
+              error = null;
+            });
+            final result = await spa.createStaffAccount(
+              w,
+              email: mail,
+              password: pass,
+            );
+            if (!ctx.mounted) return;
+            if (result != null) {
+              setModal(() {
+                saving = false;
+                error = 'No se creó la cuenta: $result';
+              });
+              return;
+            }
+            Navigator.of(ctx).pop();
+            _toast(
+              'Cuenta creada. ${w.name} ya puede iniciar sesión como '
+              'especialista con $mail.',
+            );
+          }
+
+          return _dialogShell(
+            icon: Icons.key_outlined,
+            title: 'Crear cuenta de acceso',
+            subtitle: w.name,
+            maxWidth: 460,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Con este correo y contraseña la especialista inicia sesión '
+                  'y ve su agenda. Entrégale la contraseña en persona; podrá '
+                  'cambiarla más adelante.',
+                  style: _caption(),
+                ),
+                const SizedBox(height: 14),
+                _label('Correo *'),
+                TextField(
+                  controller: email,
+                  enabled: !saving,
+                  keyboardType: TextInputType.emailAddress,
+                  style: _sans(13, color: _P.text),
+                  decoration: _deco('nombre@lunaspa.mx'),
+                ),
+                const SizedBox(height: 12),
+                _label('Contraseña inicial *'),
+                TextField(
+                  controller: password,
+                  enabled: !saving,
+                  obscureText: hidden,
+                  style: _sans(13, color: _P.text),
+                  decoration: _deco('Mínimo 8 caracteres').copyWith(
+                    suffixIcon: IconButton(
+                      tooltip: hidden ? 'Mostrar' : 'Ocultar',
+                      icon: Icon(
+                        hidden ? Icons.visibility_outlined : Icons.visibility_off,
+                        size: 18,
+                      ),
+                      onPressed: () => setModal(() => hidden = !hidden),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _label('Repetir contraseña *'),
+                TextField(
+                  controller: confirm,
+                  enabled: !saving,
+                  obscureText: hidden,
+                  style: _sans(13, color: _P.text),
+                  decoration: _deco(''),
+                  onSubmitted: (_) => saving ? null : submit(),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error!,
+                    style: _sans(12, color: const Color(0xFFBA1A1A)),
+                  ),
+                ],
+              ],
+            ),
+            footer: [
+              _button(
+                'Cancelar',
+                saving ? () {} : () => Navigator.of(ctx).pop(),
+                primary: false,
+              ),
+              _button(
+                saving ? 'Creando cuenta…' : 'Crear cuenta',
+                saving ? () {} : submit,
+              ),
+            ],
+          );
+        },
+      ),
+    ).whenComplete(() {
+      email.dispose();
+      password.dispose();
+      confirm.dispose();
+    });
+  }
+
   void _toggleStatus(SpaDataService spa, WorkerModel w) {
     final next = w.isActive ? 'En pausa' : 'Activo';
     spa.updateWorker(w.copyWith(status: next));
@@ -1068,6 +1203,8 @@ class _WorkersScreenState extends State<WorkersScreen> {
                         _openForm(spa, editing: w);
                       case 'servicios':
                         _openQuickServices(spa, w);
+                      case 'cuenta':
+                        _openCreateAccount(spa, w);
                       case 'estado':
                         _toggleStatus(spa, w);
                     }
@@ -1080,6 +1217,12 @@ class _WorkersScreenState extends State<WorkersScreen> {
                       Icons.spa_outlined,
                       'Gestionar servicios autorizados',
                     ),
+                    if (spa.isConnected && w.profileId == null)
+                      _menuItem(
+                        'cuenta',
+                        Icons.key_outlined,
+                        'Crear cuenta de acceso',
+                      ),
                     const PopupMenuDivider(),
                     _menuItem(
                       'estado',

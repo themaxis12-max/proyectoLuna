@@ -38,6 +38,13 @@ class FakeRepository implements SpaRepository {
     return snapshot;
   }
 
+  @override
+  Future<void> createStaffAccount({
+    required String workerId,
+    required String email,
+    required String password,
+  }) => _record('createAccount $workerId $email');
+
   /// Simula el aviso de Realtime de otra computadora.
   void Function()? notifyChange;
   bool listening = false;
@@ -341,6 +348,44 @@ void main() {
     expect(spa.staffAccounts.map((a) => a.id), ['p1', 'p2']);
     expect(spa.workerForProfile('p1')?.id, base.workers.first.id);
     expect(spa.workerForProfile('p2'), isNull);
+  });
+
+  test('crear cuenta: guarda antes la ficha y luego recarga', () async {
+    final (spa, repo) = await _connected();
+    final w = spa.workers.first;
+    spa.updateWorker(w.copyWith(phone: '600'));
+    final error = await spa.createStaffAccount(
+      w,
+      email: ' ana@spa.mx ',
+      password: 'secreta123',
+    );
+    expect(error, isNull);
+    expect(repo.calls, [
+      startsWith('saveWorker'),
+      'createAccount ${w.id} ana@spa.mx',
+    ]);
+    expect(repo.loads, 2, reason: 'recarga para traer el vínculo');
+  });
+
+  test('crear cuenta: devuelve el motivo si el servidor la rechaza', () async {
+    final (spa, repo) = await _connected();
+    repo.failNext = StateError('Ese correo ya tiene una cuenta.');
+    final error = await spa.createStaffAccount(
+      spa.workers.first,
+      email: 'ana@spa.mx',
+      password: 'secreta123',
+    );
+    expect(error, 'Ese correo ya tiene una cuenta.');
+    expect(spa.syncError, isNull, reason: 'el diálogo muestra el error');
+  });
+
+  test('crear cuenta sin base conectada', () async {
+    final error = await SpaDataService().createStaffAccount(
+      demoSpaData().workers.first,
+      email: 'a@b.mx',
+      password: 'secreta123',
+    );
+    expect(error, isNotNull);
   });
 
   test('sin categorías se ofrecen las de omisión', () {

@@ -27,13 +27,8 @@ class AuthService extends ChangeNotifier {
   bool get isAdmin => _currentUser?.isAdmin ?? false;
   bool get isSpecialist => _currentUser?.isSpecialist ?? false;
 
-  bool _demo = false;
-
-  /// Sesión abierta con el acceso de demostración (sin Supabase).
-  bool get isDemoSession => _demo && _currentUser != null;
-
-  /// Id de la cuenta de Supabase con sesión real (null en demostración).
-  String? get sessionUserId => _demo ? null : _currentUser?.id;
+  /// Id de la cuenta de Supabase con sesión abierta (null sin sesión).
+  String? get sessionUserId => _currentUser?.id;
 
   Future<void> _restoreSession() async {
     try {
@@ -77,7 +72,6 @@ class AuthService extends ChangeNotifier {
           .maybeSingle();
       if (worker?['nombre'] case final String workerName) name = workerName;
     }
-    _demo = false;
     _currentUser = UserModel(
       id: user.id,
       name: name,
@@ -102,25 +96,12 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  /// Acceso de demostración sin conexión (chips "Acceso rápido" del login).
-  /// Solo existe en compilaciones de depuración y no abre sesión en Supabase:
-  /// sirve para revisar las pantallas mientras la base de datos no está conectada.
-  bool get demoAccessAvailable => kDebugMode;
-
-  void loginDemo({required bool admin}) {
-    if (!demoAccessAvailable) return;
-    _demo = true;
-    _currentUser = admin ? UserModel.adminElena : UserModel.specialistMartin;
-    notifyListeners();
-  }
-
   Future<void> logout() async {
     try {
       await _client.auth.signOut();
     } catch (_) {
-      // Sin conexión (o en modo demostración) igual se cierra la sesión local.
+      // Sin conexión igual se cierra la sesión local.
     }
-    _demo = false;
     _currentUser = null;
     notifyListeners();
   }

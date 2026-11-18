@@ -92,6 +92,15 @@ class AppointmentDraft {
 abstract class SpaRepository {
   Future<SpaSnapshot> loadAll();
 
+  /// Crea la cuenta de acceso (correo y contraseña) de la especialista
+  /// [workerId] y la vincula a su ficha. Lanza una excepción con el motivo
+  /// si no se pudo (correo ya usado, sin permiso, etc.).
+  Future<void> createStaffAccount({
+    required String workerId,
+    required String email,
+    required String password,
+  });
+
   /// Llama a [onChange] cada vez que se guarda algo en la base (desde esta u
   /// otra computadora). Devuelve la función para dejar de escuchar.
   void Function() listenForChanges(void Function() onChange);

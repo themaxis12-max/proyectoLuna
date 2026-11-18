@@ -27,8 +27,8 @@ class SpaDataService extends ChangeNotifier {
 
   List<StaffPaymentModel> _staffPayments = [];
 
-  /// Sin [repository] los datos viven solo en memoria (pruebas y acceso de
-  /// demostración). Con él, [load] trae la operación de Supabase y cada
+  /// Sin [repository] los datos viven solo en memoria (pruebas). Con él,
+  /// [load] trae la operación de Supabase y cada
   /// cambio se guarda allí.
   SpaDataService({SpaRepository? repository}) : _repo = repository;
 
@@ -69,8 +69,8 @@ class SpaDataService extends ChangeNotifier {
 
   String? _sessionUserId;
 
-  /// Enlaza los datos con la cuenta [userId] (null: sin sesión real, o
-  /// acceso de demostración). Solo cambia algo si la cuenta es otra. Se
+  /// Enlaza los datos con la cuenta [userId] (null: sin sesión). Solo
+  /// cambia algo si la cuenta es otra. Se
   /// difiere un instante porque se llama mientras se construye la pantalla.
   void bindSession(String? userId, SpaRepository Function() repository) {
     if (userId == _sessionUserId) return;
@@ -172,6 +172,31 @@ class SpaDataService extends ChangeNotifier {
 
   /// Cuentas de especialista que se pueden vincular a una ficha.
   List<StaffAccount> get staffAccounts => UnmodifiableListView(_staffAccounts);
+
+  /// Crea la cuenta de acceso de [worker] con [email] y una contraseña
+  /// inicial, y la vincula a su ficha. Devuelve null si se creó, o el
+  /// motivo por el que no. Solo con la base conectada.
+  Future<String?> createStaffAccount(
+    WorkerModel worker, {
+    required String email,
+    required String password,
+  }) async {
+    final repo = _repo;
+    if (repo == null) return 'no hay conexión con la base de datos.';
+    try {
+      // La ficha debe existir en la base antes de vincularle la cuenta.
+      await _pending;
+      await repo.createStaffAccount(
+        workerId: worker.id,
+        email: email.trim(),
+        password: password,
+      );
+    } catch (e) {
+      return describeError(e);
+    }
+    await refresh();
+    return null;
+  }
 
   /// Ficha de especialista vinculada a la cuenta [profileId] (si hay).
   WorkerModel? workerForProfile(String profileId) =>

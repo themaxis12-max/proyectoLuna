@@ -105,21 +105,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  /// Chips de "Acceso rápido para demostración": en depuración entran sin
-  /// conexión (la app queda vacía hasta conectar la base de datos); en producción solo rellenan el correo.
-  void _quickAccess({required bool admin}) {
-    final auth = context.read<AuthService>();
-    if (auth.demoAccessAvailable) {
-      auth.loginDemo(admin: admin);
-    } else {
-      setState(
-        () => _emailController.text = admin
-            ? 'admin@lunaspa.cl'
-            : 'm.vega@lunaspa.cl',
-      );
-    }
-  }
-
   void _selectRole(_LoginRole? role) {
     setState(() {
       _selectedRole = role;
@@ -376,8 +361,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      _buildQuickAccess(),
                       const SizedBox(height: 22),
                       _SubmitButton(
                         label: _submitting
@@ -482,47 +465,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildQuickAccess() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
-      decoration: BoxDecoration(
-        color: _LoginPalette.blueChip,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'ACCESO RÁPIDO PARA DEMOSTRACIÓN:',
-            style: _sans(
-              size: 8,
-              weight: FontWeight.w700,
-              color: _LoginPalette.text,
-              spacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              _QuickChip(
-                icon: Icons.shield_outlined,
-                label: 'Elena Morales (Admin)',
-                onTap: () => _quickAccess(admin: true),
-              ),
-              _QuickChip(
-                icon: Icons.self_improvement,
-                label: 'Martín Vega (Terapeuta)',
-                onTap: () => _quickAccess(admin: false),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // =============================================================================
@@ -1073,41 +1015,6 @@ class _BackButton extends StatelessWidget {
                   color: _LoginPalette.text,
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 10, color: _LoginPalette.textSoft),
-              const SizedBox(width: 4),
-              Text(label, style: _sans(size: 8.5, color: _LoginPalette.text)),
             ],
           ),
         ),

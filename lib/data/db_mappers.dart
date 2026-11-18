@@ -223,9 +223,12 @@ Row? _one(dynamic v) => switch (v) {
   _ => null,
 };
 
-List<Row> _many(dynamic v) => v is List
-    ? [for (final e in v) (e as Map).cast<String, dynamic>()]
-    : const [];
+/// Lista anidada (modificable: quien la recibe puede ordenarla). Vacía si la
+/// relación no vino en la consulta.
+List<Row> _many(dynamic v) => [
+  if (v is List)
+    for (final e in v) (e as Map).cast<String, dynamic>(),
+];
 
 /// Fila de `clientes`. Visitas y última visita se calculan con las citas
 /// finalizadas (si no hay, la última visita es la fecha de alta).
@@ -284,7 +287,8 @@ WorkerModel workerFromRow(Row r, {String defaultHours = ''}) {
     email: _text(r['email']),
     phone: _text(r['telefono']),
     avatarUrl: '',
-    status: r['activo'] == false ? 'Inactivo' : 'Activo',
+    // La pantalla de especialistas llama "En pausa" a quien no está activo.
+    status: r['activo'] == false ? 'En pausa' : 'Activo',
     workingHours: hours.isEmpty
         ? defaultHours
         : '${_hm(hours.first['hora_inicio'])} - ${_hm(hours.first['hora_fin'])}',
@@ -317,7 +321,8 @@ Row workerToRow(WorkerModel w) => {
   'telefono': emptyToNull(w.phone),
   'email': emptyToNull(w.email),
   'puesto': emptyToNull(w.roleName),
-  'activo': w.status != 'Inactivo',
+  // "En pausa", "Inactivo" o "Permiso" no reciben citas nuevas.
+  'activo': w.isActive,
 };
 
 /// Fila de `pagos` → modelo. [coversTotal] decide si una liquidación se

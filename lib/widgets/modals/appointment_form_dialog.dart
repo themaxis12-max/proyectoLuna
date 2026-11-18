@@ -107,24 +107,37 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     return list;
   }
 
-  /// Especialistas activos; si alguno está autorizado para el servicio
-  /// elegido (por nombre o por categoría), solo se ofrecen los autorizados.
+  /// Especialistas activos autorizados para el servicio elegido (por nombre
+  /// o por categoría). Al editar se conserva la especialista de la cita si
+  /// sigue con el mismo servicio. La base rechaza asignar a alguien no
+  /// autorizado, así que no se ofrecen las demás.
   List<WorkerModel> get _workers {
     final e = widget.editing;
-    final active = widget.spa.workers
-        .where((w) => w.isActive || w.name == e?.workerName)
-        .toList();
     final s = _service;
-    if (s == null) return active;
-    final authorized = active
+    if (s == null) return const [];
+    return widget.spa.workers
         .where(
           (w) =>
-              w.name == e?.workerName ||
-              w.specialties.contains(s.name) ||
-              w.specialties.contains(s.category),
+              (e != null &&
+                  w.name == e.workerName &&
+                  s.name == e.serviceName) ||
+              (w.isActive &&
+                  (w.specialties.contains(s.name) ||
+                      w.specialties.contains(s.category))),
         )
         .toList();
-    return authorized.isEmpty ? active : authorized;
+  }
+
+  /// Motivo por el que no hay opciones para elegir (null si las hay).
+  String? get _emptyListHint {
+    if (_services.isEmpty) {
+      return 'No hay servicios activos. Regístralos en Servicios.';
+    }
+    if (_service != null && _workers.isEmpty) {
+      return 'Ninguna especialista activa está autorizada para '
+          '"${_service!.name}". Autorízala en Especialistas.';
+    }
+    return null;
   }
 
   @override
@@ -185,7 +198,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     final service = _service;
     final worker = _worker;
     if (service == null || worker == null) {
-      _error('Selecciona el servicio y la especialista.');
+      _error(_emptyListHint ?? 'Selecciona el servicio y la especialista.');
       return;
     }
 
@@ -737,6 +750,13 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                         ),
                       ),
                     ]),
+                    if (_emptyListHint != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _emptyListHint!,
+                        style: _sans(11, color: const Color(0xFFBA1A1A)),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     _row([
                       _field(
@@ -1082,20 +1102,19 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
 
   String get _timeText => hmOf(_time);
 
-  /// Especialistas activos autorizados para el servicio.
+  /// Especialistas activos autorizados para el servicio (la base rechaza
+  /// asignar a alguien no autorizado).
   List<WorkerModel> get _options {
     final s = _service;
-    final active = widget.spa.workers.where((w) => w.isActive);
-    final authorized = s == null
-        ? active.toList()
-        : active
-              .where(
-                (w) =>
-                    w.specialties.contains(s.name) ||
-                    w.specialties.contains(s.category),
-              )
-              .toList();
-    return authorized.isEmpty ? active.toList() : authorized;
+    if (s == null) return const [];
+    return widget.spa.workers
+        .where(
+          (w) =>
+              w.isActive &&
+              (w.specialties.contains(s.name) ||
+                  w.specialties.contains(s.category)),
+        )
+        .toList();
   }
 
   void _confirm() {
@@ -1107,8 +1126,16 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
       SnackBar(content: Text(m), backgroundColor: const Color(0xFFBA1A1A)),
     );
     final worker = spa.workers.where((w) => w.name == _workerName).firstOrNull;
-    if (s == null || worker == null) {
-      fail('Selecciona el servicio y el especialista.');
+    if (s == null) {
+      fail('No hay servicios activos. Regístralos en Servicios.');
+      return;
+    }
+    if (worker == null) {
+      fail(
+        _options.isEmpty
+            ? 'Ninguna especialista activa está autorizada para "${s.name}". Autorízala en Especialistas.'
+            : 'Selecciona el servicio y el especialista.',
+      );
       return;
     }
     final slot = spa.checkSlot(

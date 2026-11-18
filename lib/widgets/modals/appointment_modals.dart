@@ -646,8 +646,16 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
   @override
   Widget build(BuildContext context) {
     final apt = widget.apt;
+    // Solo especialistas autorizadas para el servicio de la cita (la base
+    // rechaza reasignarla a otra).
     final workers = widget.spa.workers
-        .where((w) => w.isActive || w.name == apt.workerName)
+        .where(
+          (w) =>
+              w.name == apt.workerName ||
+              (w.isActive &&
+                  (w.specialties.contains(apt.serviceName) ||
+                      w.specialties.contains(apt.serviceCategory))),
+        )
         .toList();
     // Si la especialista de la cita ya no existe se ofrece igual: el
     // desplegable falla si su valor no está entre las opciones.

@@ -235,6 +235,14 @@ void main() {
       expect(w.isActive, isTrue);
     });
 
+    test('especialista "En pausa" se guarda inactiva y vuelve igual', () {
+      final w = workerFromRow({'id': 'w1', 'nombre': 'Ana', 'activo': false});
+      expect(w.status, 'En pausa');
+      expect(w.isActive, isFalse);
+      expect(workerToRow(w)['activo'], isFalse);
+      expect(workerToRow(w.copyWith(status: 'Activo'))['activo'], isTrue);
+    });
+
     test('jornada → filas para los 7 días', () {
       final rows = workingHoursToRows('w1', '09:00 - 18:00');
       expect(rows, hasLength(7));

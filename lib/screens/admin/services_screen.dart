@@ -398,7 +398,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        _label('Especialistas autorizados *', hint: '(mínimo 1)'),
+                        // Opcional: así se puede armar el catálogo antes de
+                        // registrar especialistas (cada ficha de especialista
+                        // también permite autorizarle servicios).
+                        _label('Especialistas autorizados', hint: '(opcional)'),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -411,6 +414,17 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           ),
                           child: Column(
                             children: [
+                              if (spa.workers.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  child: Text(
+                                    'Aún no hay especialistas registrados. '
+                                    'Podrás autorizarlos desde Especialistas.',
+                                    style: _caption(),
+                                  ),
+                                ),
                               for (final w in spa.workers)
                                 _checkRow(
                                   w.name,
@@ -493,13 +507,6 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             );
                             return;
                           }
-                          if (authorized.isEmpty) {
-                            setModal(
-                              () => error =
-                                  'Selecciona al menos un especialista autorizado.',
-                            );
-                            return;
-                          }
                           // Citas, promociones y especialistas enlazan los
                           // servicios por nombre: no puede repetirse.
                           if (spa.services.any(
@@ -549,7 +556,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           Navigator.of(ctx).pop();
                           _toast(
                             'Servicio guardado exitosamente',
-                            'Los cambios se sincronizaron con éxito en la agenda y catálogo.',
+                            authorized.isEmpty
+                                ? 'Aún no se puede agendar: autoriza al menos una especialista para este servicio.'
+                                : 'Los cambios se sincronizaron con éxito en la agenda y catálogo.',
                           );
                         }),
                       ],

@@ -412,7 +412,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _label('Servicios Autorizados *')),
+                  Expanded(child: _label('Servicios Autorizados')),
                   Text('${selected.length} seleccionados', style: _caption()),
                 ],
               ),
@@ -440,7 +440,14 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              _checklist(catalog, selected, filter, setModal),
+              if (catalog.isEmpty)
+                Text(
+                  'Aún no hay servicios en el catálogo. Regístralos en '
+                  'Servicios y luego autorízalos aquí.',
+                  style: _caption(),
+                )
+              else
+                _checklist(catalog, selected, filter, setModal),
             ],
           ),
           footer: [
@@ -450,13 +457,6 @@ class _WorkersScreenState extends State<WorkersScreen> {
               final r = role.text.trim();
               if (n.isEmpty || r.isEmpty) {
                 _toast('Por favor completa los campos requeridos', error: true);
-                return;
-              }
-              if (selected.isEmpty) {
-                _toast(
-                  'Debe seleccionar al menos un servicio autorizado.',
-                  error: true,
-                );
                 return;
               }
               // Citas y solicitudes enlazan a la especialista por nombre.
@@ -510,7 +510,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
               }
               Navigator.of(ctx).pop();
               _toast(
-                editing == null
+                selected.isEmpty
+                    ? 'Especialista guardado. Autorízale servicios para que pueda recibir citas.'
+                    : editing == null
                     ? 'Especialista registrado con éxito'
                     : 'Especialista actualizado correctamente',
               );
@@ -660,19 +662,19 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              _checklist(catalog, selected, '', setModal),
+              if (catalog.isEmpty)
+                Text(
+                  'Aún no hay servicios en el catálogo. Regístralos en '
+                  'Servicios y luego autorízalos aquí.',
+                  style: _caption(),
+                )
+              else
+                _checklist(catalog, selected, '', setModal),
             ],
           ),
           footer: [
             _button('Cancelar', () => Navigator.of(ctx).pop(), primary: false),
             _button('Guardar Autorizaciones', () {
-              if (selected.isEmpty) {
-                _toast(
-                  'Debe seleccionar al menos un servicio autorizado.',
-                  error: true,
-                );
-                return;
-              }
               spa.updateWorker(w.copyWith(specialties: selected.toList()));
               Navigator.of(ctx).pop();
               _toast('Servicios autorizados actualizados');

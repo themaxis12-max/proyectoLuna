@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
@@ -82,10 +83,13 @@ class SpaDataService extends ChangeNotifier {
   /// Cambia de sesión: con repositorio carga los datos de esa cuenta; sin él
   /// (cierre de sesión) vacía todo.
   Future<void> attachRepository(SpaRepository? repository) async {
+    _stopListening();
     _repo = repository;
     _syncError = null;
     _loadError = null;
     if (repository == null) {
+      _categories = [];
+      _staffAccounts = [];
       loadData(
         clients: const [],
         services: const [],
@@ -99,8 +103,79 @@ class SpaDataService extends ChangeNotifier {
       _cabins = [...cabins];
       return;
     }
+    _stopRealtime = repository.listenForChanges(_scheduleRefresh);
     await load();
   }
+
+  // --- ACTUALIZACIÓN ENTRE COMPUTADORAS ---
+
+  void Function()? _stopRealtime;
+  Timer? _refreshTimer;
+  DateTime? _lastRefresh;
+
+  /// Momento de la última carga completa (null si nunca cargó).
+  DateTime? get lastRefresh => _lastRefresh;
+
+  /// Espera agrupar los avisos: guardar una cita genera varios cambios
+  /// seguidos (cita, servicio, historial) y basta una sola recarga.
+  static const refreshDelay = Duration(milliseconds: 800);
+
+  void _scheduleRefresh() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(refreshDelay, refresh);
+  }
+
+  /// Recarga los datos después de terminar los guardados pendientes, para
+  /// no pisar en pantalla un cambio propio que aún no llega a la base.
+  Future<void> refresh() async {
+    await _pending;
+    await load();
+  }
+
+  void _stopListening() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _stopRealtime?.call();
+    _stopRealtime = null;
+  }
+
+  @override
+  void dispose() {
+    _stopListening();
+    super.dispose();
+  }
+
+  // --- CATÁLOGOS DE APOYO ---
+
+  List<String> _categories = [];
+  List<StaffAccount> _staffAccounts = [];
+
+  /// Categorías por omisión cuando no hay base conectada o aún no tiene.
+  static const defaultCategories = [
+    'Masajes',
+    'Tratamientos faciales',
+    'Uñas',
+    'Extras',
+  ];
+
+  /// Categorías de servicio: las de la base, más las que usan los servicios
+  /// cargados (y las de omisión si no hay ninguna).
+  List<String> get categoryNames {
+    final names = <String>{
+      ..._categories,
+      for (final s in _services)
+        if (s.category.trim().isNotEmpty) s.category,
+    };
+    if (names.isEmpty) names.addAll(defaultCategories);
+    return names.toList()..sort((a, b) => normalize(a).compareTo(normalize(b)));
+  }
+
+  /// Cuentas de especialista que se pueden vincular a una ficha.
+  List<StaffAccount> get staffAccounts => UnmodifiableListView(_staffAccounts);
+
+  /// Ficha de especialista vinculada a la cuenta [profileId] (si hay).
+  WorkerModel? workerForProfile(String profileId) =>
+      _workers.where((w) => w.profileId == profileId).firstOrNull;
 
   /// Trae de nuevo todos los datos visibles para la cuenta con sesión.
   Future<void> load() async {
@@ -119,6 +194,9 @@ class SpaDataService extends ChangeNotifier {
       _promotions = [...s.promotions];
       _staffPayments = [...s.staffPayments];
       if (s.cabins.isNotEmpty) _cabins = [...s.cabins];
+      _categories = [...s.categories];
+      _staffAccounts = [...s.staffAccounts];
+      _lastRefresh = DateTime.now();
       _loadError = null;
     } catch (e) {
       _loadError = describeError(e);

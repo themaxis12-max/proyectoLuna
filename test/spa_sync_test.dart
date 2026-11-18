@@ -38,6 +38,17 @@ class FakeRepository implements SpaRepository {
     return snapshot;
   }
 
+  /// Simula el aviso de Realtime de otra computadora.
+  void Function()? notifyChange;
+  bool listening = false;
+
+  @override
+  void Function() listenForChanges(void Function() onChange) {
+    notifyChange = onChange;
+    listening = true;
+    return () => listening = false;
+  }
+
   @override
   Future<void> saveClient(ClientModel c) => _record('saveClient ${c.name}');
 
@@ -273,6 +284,71 @@ void main() {
     expect(spa.clients, isEmpty);
     expect(spa.appointments, isEmpty);
     expect(spa.cabinNames, SpaDataService.cabins);
+  });
+
+  test('un aviso de otra computadora recarga los datos (agrupado)', () async {
+    final repo = FakeRepository(_snapshotOf(demoSpaData()));
+    final spa = SpaDataService();
+    await spa.attachRepository(repo);
+    expect(repo.listening, isTrue);
+    expect(repo.loads, 1);
+    expect(spa.lastRefresh, isNotNull);
+
+    // Varios avisos seguidos (cita + servicio + pago) → una sola recarga.
+    repo.notifyChange!();
+    repo.notifyChange!();
+    repo.notifyChange!();
+    await Future<void>.delayed(
+      SpaDataService.refreshDelay + const Duration(milliseconds: 200),
+    );
+    expect(repo.loads, 2);
+
+    await spa.attachRepository(null);
+    expect(
+      repo.listening,
+      isFalse,
+      reason: 'al cerrar sesión deja de escuchar',
+    );
+  });
+
+  test('refresh espera los guardados pendientes', () async {
+    final (spa, repo) = await _connected();
+    spa.toggleServiceStatus(spa.services.first.id);
+    await spa.refresh();
+    expect(repo.calls, hasLength(1));
+    expect(repo.loads, 2);
+  });
+
+  test('categorías: las de la base más las de los servicios', () async {
+    final base = _snapshotOf(demoSpaData());
+    final repo = FakeRepository(
+      SpaSnapshot(
+        services: base.services,
+        categories: const ['Aromaterapia'],
+        staffAccounts: const [
+          StaffAccount(id: 'p1', name: 'Cuenta Ana'),
+          StaffAccount(id: 'p2', name: 'Cuenta Bea'),
+        ],
+        workers: [base.workers.first.copyWith(profileId: 'p1')],
+      ),
+    );
+    final spa = SpaDataService(repository: repo);
+    await spa.load();
+    expect(spa.categoryNames, contains('Aromaterapia'));
+    for (final s in base.services) {
+      expect(spa.categoryNames, contains(s.category));
+    }
+    expect(spa.staffAccounts.map((a) => a.id), ['p1', 'p2']);
+    expect(spa.workerForProfile('p1')?.id, base.workers.first.id);
+    expect(spa.workerForProfile('p2'), isNull);
+  });
+
+  test('sin categorías se ofrecen las de omisión', () {
+    expect(SpaDataService().categoryNames, isNotEmpty);
+    expect(
+      SpaDataService().categoryNames.toSet(),
+      SpaDataService.defaultCategories.toSet(),
+    );
   });
 
   test('un error de carga queda en loadError', () async {

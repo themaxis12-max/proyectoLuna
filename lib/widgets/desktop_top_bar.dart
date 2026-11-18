@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../services/spa_data_service.dart';
 import 'design_scale.dart';
 
 /// Barra superior del escritorio (diseño Stitch):
@@ -21,15 +23,46 @@ class DesktopTopBar extends StatelessWidget {
     final k = DesignScale.factorOf(context);
     double z(double v) => v / k;
 
-    final raw = DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES')
-        .format(DateTime.now());
+    final raw = DateFormat(
+      "EEEE, d 'de' MMMM 'de' y",
+      'es_ES',
+    ).format(DateTime.now());
     // "Martes, 24 de Octubre de 2024"
     final date = raw
         .split(' ')
         .map(
-          (w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1),
+          (w) =>
+              w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1),
         )
         .join(' ');
+
+    final spa = context.watch<SpaDataService>();
+    final (statusText, statusDot, statusBg, statusFg) = switch (spa) {
+      _ when !spa.isConnected => (
+        'MODO DEMOSTRACIÓN / SIN GUARDAR',
+        const Color(0xFFB7791F),
+        const Color(0xFFFDE7B0),
+        const Color(0xFF7A4E0B),
+      ),
+      _ when spa.isLoading => (
+        'SINCRONIZANDO…',
+        _textVariant,
+        const Color(0xFFE5E9F0),
+        _textVariant,
+      ),
+      _ when spa.loadError != null => (
+        'SIN CONEXIÓN CON EL SERVIDOR',
+        const Color(0xFFBA1A1A),
+        const Color(0xFFFFDAD6),
+        const Color(0xFF93000A),
+      ),
+      _ => (
+        'EN LÍNEA / DATOS SINCRONIZADOS',
+        _tertiary,
+        const Color(0xFFDBE8BA).withValues(alpha: 0.4),
+        const Color(0xFF404B29),
+      ),
+    };
 
     return Container(
       height: z(64),
@@ -72,7 +105,7 @@ class DesktopTopBar extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: z(8), vertical: z(4)),
               decoration: BoxDecoration(
-                color: const Color(0xFFDBE8BA).withValues(alpha: 0.4),
+                color: statusBg,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Row(
@@ -81,22 +114,22 @@ class DesktopTopBar extends StatelessWidget {
                   Container(
                     width: z(8),
                     height: z(8),
-                    decoration: const BoxDecoration(
-                      color: _tertiary,
+                    decoration: BoxDecoration(
+                      color: statusDot,
                       shape: BoxShape.circle,
                     ),
                   ),
                   SizedBox(width: z(4)),
                   Flexible(
                     child: Text(
-                      'EN LÍNEA / CONEXIÓN LOCAL ACTIVA',
+                      statusText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: z(11),
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0.3,
-                        color: const Color(0xFF404B29),
+                        color: statusFg,
                       ),
                     ),
                   ),
@@ -104,6 +137,49 @@ class DesktopTopBar extends StatelessWidget {
               ),
             ),
           ),
+          if (spa.isConnected) ...[
+            SizedBox(width: z(8)),
+            Tooltip(
+              message: spa.lastRefresh == null
+                  ? 'Actualizar datos'
+                  : 'Actualizar datos (última vez: '
+                        '${DateFormat('HH:mm').format(spa.lastRefresh!)})',
+              child: InkResponse(
+                radius: z(18),
+                onTap: spa.isLoading
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await spa.refresh();
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              spa.loadError == null
+                                  ? 'Datos actualizados.'
+                                  : 'No se pudo actualizar: ${spa.loadError}',
+                            ),
+                          ),
+                        );
+                      },
+                child: SizedBox(
+                  width: z(28),
+                  height: z(28),
+                  child: spa.isLoading
+                      ? Padding(
+                          padding: EdgeInsets.all(z(6)),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(
+                          Icons.sync_rounded,
+                          size: z(20),
+                          color: _textVariant,
+                        ),
+                ),
+              ),
+            ),
+          ],
           const Spacer(),
           Icon(Icons.calendar_today, size: z(18), color: _textVariant),
           SizedBox(width: z(6)),

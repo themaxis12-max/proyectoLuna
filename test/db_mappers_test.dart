@@ -243,6 +243,16 @@ void main() {
       expect(workerToRow(w.copyWith(status: 'Activo'))['activo'], isTrue);
     });
 
+    test('cuenta vinculada: se lee, se guarda y se puede quitar', () {
+      final w = workerFromRow({'id': 'w1', 'nombre': 'Ana', 'perfil_id': 'p1'});
+      expect(w.profileId, 'p1');
+      expect(workerToRow(w)['perfil_id'], 'p1');
+      final unlinked = w.copyWith(clearProfile: true);
+      expect(unlinked.profileId, isNull);
+      expect(workerToRow(unlinked).containsKey('perfil_id'), isTrue);
+      expect(workerToRow(unlinked)['perfil_id'], isNull);
+    });
+
     test('jornada → filas para los 7 días', () {
       final rows = workingHoursToRows('w1', '09:00 - 18:00');
       expect(rows, hasLength(7));

@@ -20,6 +20,8 @@ class SpaSnapshot {
     this.promotions = const [],
     this.staffPayments = const [],
     this.cabins = const [],
+    this.categories = const [],
+    this.staffAccounts = const [],
   });
 
   final List<ClientModel> clients;
@@ -32,6 +34,27 @@ class SpaSnapshot {
 
   /// Nombres de las cabinas activas, en el orden en que se asignan.
   final List<String> cabins;
+
+  /// Nombres de las categorías de servicio activas.
+  final List<String> categories;
+
+  /// Cuentas de acceso con rol de especialista (solo las ve la
+  /// administración), para vincularlas a una ficha de trabajador.
+  final List<StaffAccount> staffAccounts;
+}
+
+/// Cuenta de acceso (perfil de Supabase) que se puede vincular a una ficha
+/// de especialista.
+class StaffAccount {
+  const StaffAccount({
+    required this.id,
+    required this.name,
+    this.active = true,
+  });
+
+  final String id;
+  final String name;
+  final bool active;
 }
 
 /// Datos de una cita listos para guardarse, ya resueltos a ids de la base.
@@ -68,6 +91,10 @@ class AppointmentDraft {
 /// Cada método lanza una excepción si la base rechaza el cambio.
 abstract class SpaRepository {
   Future<SpaSnapshot> loadAll();
+
+  /// Llama a [onChange] cada vez que se guarda algo en la base (desde esta u
+  /// otra computadora). Devuelve la función para dejar de escuchar.
+  void Function() listenForChanges(void Function() onChange);
 
   Future<void> saveClient(ClientModel client);
 

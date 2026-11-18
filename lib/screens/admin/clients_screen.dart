@@ -160,6 +160,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
     var nameError = false, phoneError = false;
     // Las citas enlazan a la clienta por nombre: no puede repetirse.
     var nameTaken = false;
+    // Otra clienta con el mismo teléfono (comparando solo los dígitos).
+    ClientModel? phoneOwner;
 
     InputDecoration deco(String hint, bool error, {IconData? icon}) =>
         InputDecoration(
@@ -300,15 +302,18 @@ class _ClientsScreenState extends State<ClientsScreen> {
                     style: _sans(13, color: _P.text),
                     decoration: deco(
                       '+56 9 1234 5678',
-                      phoneError,
+                      phoneError || phoneOwner != null,
                       icon: Icons.call_outlined,
                     ),
                   ),
-                  if (phoneError)
+                  if (phoneError || phoneOwner != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        'Ingresa un teléfono válido de contacto.',
+                        phoneError
+                            ? 'Ingresa un teléfono válido de contacto.'
+                            : 'Este teléfono ya es de ${phoneOwner!.name}. '
+                                  'Búscala en la lista en lugar de crearla de nuevo.',
                         style: _caption(color: _P.error),
                       ),
                     ),
@@ -416,8 +421,26 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                   c.id != editing?.id &&
                                   normalize(c.name.trim()) == normalize(n),
                             );
+                            phoneOwner = digits.length < 7
+                                ? null
+                                : spa.clients
+                                      .where(
+                                        (c) =>
+                                            c.id != editing?.id &&
+                                            c.phone.replaceAll(
+                                                  RegExp(r'[^0-9]'),
+                                                  '',
+                                                ) ==
+                                                digits,
+                                      )
+                                      .firstOrNull;
                           });
-                          if (nameError || phoneError || nameTaken) return;
+                          if (nameError ||
+                              phoneError ||
+                              nameTaken ||
+                              phoneOwner != null) {
+                            return;
+                          }
                           final status = active ? 'Activa' : 'Inactiva';
                           if (editing == null) {
                             spa.addClient(
@@ -451,6 +474,9 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                 totalVisits: editing.totalVisits,
                                 lastVisit: editing.lastVisit,
                                 notes: notes.text.trim(),
+                                // Este formulario no los edita: se conservan.
+                                allergies: editing.allergies,
+                                preferences: editing.preferences,
                               ),
                             );
                           }

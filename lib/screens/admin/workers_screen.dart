@@ -336,10 +336,19 @@ class _WorkersScreenState extends State<WorkersScreen> {
     final schedule = TextEditingController(
       text: editing?.workingHours ?? 'Mañana (09:00 - 15:00)',
     );
+    final email = TextEditingController(text: editing?.email ?? '');
+    final phone = TextEditingController(text: editing?.phone ?? '');
     var status = editing == null || editing.isActive ? 'Activo' : 'En pausa';
     final selected = {...?editing?.specialties};
     final catalog = _catalog(spa, selected);
     var filter = '';
+    // Cuentas de acceso libres (o la que ya tiene esta ficha): una cuenta
+    // solo puede vincularse a una especialista.
+    String? profileId = editing?.profileId;
+    final accounts = [
+      for (final a in spa.staffAccounts)
+        if (a.id == profileId || spa.workerForProfile(a.id) == null) a,
+    ];
 
     showDialog<void>(
       context: context,
@@ -364,6 +373,75 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 style: _sans(13, color: _P.text),
                 decoration: _deco('Ej. Masoterapeuta & Kinesiología'),
               ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _label('Correo'),
+                        TextField(
+                          controller: email,
+                          keyboardType: TextInputType.emailAddress,
+                          style: _sans(13, color: _P.text),
+                          decoration: _deco('nombre@lunaspa.mx'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _label('Teléfono'),
+                        TextField(
+                          controller: phone,
+                          keyboardType: TextInputType.phone,
+                          style: _sans(13, color: _P.text),
+                          decoration: _deco('662 000 0000'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (spa.isConnected) ...[
+                const SizedBox(height: 12),
+                _label('Cuenta de acceso'),
+                DropdownButtonFormField<String?>(
+                  initialValue: profileId,
+                  isExpanded: true,
+                  decoration: _deco(''),
+                  style: _sans(13, color: _P.text),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Sin cuenta (no inicia sesión)'),
+                    ),
+                    for (final a in accounts)
+                      DropdownMenuItem(
+                        value: a.id,
+                        child: Text(
+                          a.active ? a.name : '${a.name} (cuenta inactiva)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setModal(() => profileId = v),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  accounts.isEmpty
+                      ? 'No hay cuentas de especialista libres. Créala en '
+                            'Supabase (Authentication) con rol trabajador.'
+                      : 'Con la cuenta vinculada, la especialista ve su '
+                            'agenda al iniciar sesión.',
+                  style: _caption(),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,8 +566,9 @@ class _WorkersScreenState extends State<WorkersScreen> {
                     id: newId(),
                     name: n,
                     roleName: r,
-                    email: '',
-                    phone: '',
+                    email: email.text.trim(),
+                    phone: phone.text.trim(),
+                    profileId: profileId,
                     avatarUrl:
                         'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=120',
                     status: status,
@@ -502,9 +581,13 @@ class _WorkersScreenState extends State<WorkersScreen> {
                   editing.copyWith(
                     name: n,
                     roleName: r,
+                    email: email.text.trim(),
+                    phone: phone.text.trim(),
                     status: status,
                     workingHours: hours,
                     specialties: selected.toList(),
+                    profileId: profileId,
+                    clearProfile: profileId == null,
                   ),
                 );
               }

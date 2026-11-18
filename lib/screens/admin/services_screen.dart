@@ -28,7 +28,8 @@ abstract final class _P {
   static const textVariant = Color(0xFF534344);
 }
 
-const _categories = ['Masajes', 'Tratamientos faciales', 'Uñas', 'Extras'];
+/// Opción del desplegable para escribir una categoría que aún no existe.
+const _newCategory = '+ Nueva categoría…';
 const _promoTypes = [
   'Paquete de servicios',
   'Descuento %',
@@ -293,9 +294,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
     final price = TextEditingController(
       text: editing?.price.toStringAsFixed(0) ?? '',
     );
-    var category = _categories.contains(editing?.category)
+    // Categorías de la base (más las que ya usan los servicios). Una nueva se
+    // crea en la base al guardar el servicio.
+    final categories = spa.categoryNames;
+    var category = categories.contains(editing?.category)
         ? editing!.category
-        : _categories.first;
+        : categories.first;
+    final newCategory = TextEditingController();
+    final description = TextEditingController(text: editing?.description ?? '');
     var active = editing?.isActive ?? true;
     final authorized = {
       for (final w in spa.workers)
@@ -366,7 +372,33 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         const SizedBox(height: 14),
                         _field(
                           'Categoría *',
-                          _select(category, _categories, (v) => category = v),
+                          _select(
+                            category,
+                            [...categories, _newCategory],
+                            (v) => setModal(() => category = v),
+                          ),
+                        ),
+                        if (category == _newCategory) ...[
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: newCategory,
+                            autofocus: true,
+                            style: _sans(13, color: _P.text),
+                            decoration: _deco('Nombre de la nueva categoría'),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        _field(
+                          'Descripción',
+                          TextField(
+                            controller: description,
+                            minLines: 2,
+                            maxLines: 4,
+                            style: _sans(13, color: _P.text),
+                            decoration: _deco(
+                              'Qué incluye el tratamiento (opcional)',
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 14),
                         Row(
@@ -507,6 +539,27 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             );
                             return;
                           }
+                          var finalCategory = category;
+                          if (category == _newCategory) {
+                            final typed = newCategory.text.trim();
+                            if (typed.isEmpty) {
+                              setModal(
+                                () => error =
+                                    'Escribe el nombre de la nueva categoría.',
+                              );
+                              return;
+                            }
+                            // Si ya existía (con otras mayúsculas o tildes)
+                            // se usa la existente para no duplicarla.
+                            finalCategory =
+                                categories
+                                    .where(
+                                      (c) =>
+                                          normalize(c) == normalize(typed),
+                                    )
+                                    .firstOrNull ??
+                                typed;
+                          }
                           // Citas, promociones y especialistas enlazan los
                           // servicios por nombre: no puede repetirse.
                           if (spa.services.any(
@@ -525,8 +578,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                 editing?.id ??
                                 newId(),
                             name: n,
-                            category: category,
-                            description: editing?.description ?? '',
+                            category: finalCategory,
+                            description: description.text.trim(),
                             durationMinutes: d,
                             price: p,
                             isActive: active,
@@ -1298,7 +1351,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 _chips(
                   [
                     ('all', 'Todas'),
-                    for (final c in _categories) (c, c),
+                    for (final c in spa.categoryNames) (c, c),
                   ],
                   _category,
                   (v) => setState(() => _category = v),

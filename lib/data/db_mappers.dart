@@ -293,6 +293,7 @@ WorkerModel workerFromRow(Row r, {String defaultHours = ''}) {
         ? defaultHours
         : '${_hm(hours.first['hora_inicio'])} - ${_hm(hours.first['hora_fin'])}',
     specialties: specialties,
+    profileId: r['perfil_id'] as String?,
   );
 }
 
@@ -323,6 +324,7 @@ Row workerToRow(WorkerModel w) => {
   'puesto': emptyToNull(w.roleName),
   // "En pausa", "Inactivo" o "Permiso" no reciben citas nuevas.
   'activo': w.isActive,
+  'perfil_id': w.profileId,
 };
 
 /// Fila de `pagos` → modelo. [coversTotal] decide si una liquidación se

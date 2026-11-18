@@ -1,7 +1,8 @@
 class WorkerModel {
   final String id;
   final String name;
-  final String roleName; // 'Terapeuta Holística Senior', 'Especialista Facial & Dermoestética', etc.
+  /// Puesto, e.g. 'Terapeuta Holística Senior'.
+  final String roleName;
   final String email;
   final String phone;
   final String avatarUrl;
@@ -9,6 +10,10 @@ class WorkerModel {
   final String workingHours; // e.g. "09:00 - 18:00"
   final List<String> specialties;
   final int assignedAppointmentsCount;
+
+  /// Cuenta de acceso (perfil de Supabase) vinculada: con ella la
+  /// especialista ve su agenda al iniciar sesión. Null si no tiene.
+  final String? profileId;
 
   const WorkerModel({
     required this.id,
@@ -21,6 +26,7 @@ class WorkerModel {
     required this.workingHours,
     required this.specialties,
     this.assignedAppointmentsCount = 0,
+    this.profileId,
   });
 
   /// Disponible para agendar (acepta "Activo" y la variante "Activa").
@@ -37,6 +43,8 @@ class WorkerModel {
     String? workingHours,
     List<String>? specialties,
     int? assignedAppointmentsCount,
+    String? profileId,
+    bool clearProfile = false,
   }) {
     return WorkerModel(
       id: id ?? this.id,
@@ -48,7 +56,9 @@ class WorkerModel {
       status: status ?? this.status,
       workingHours: workingHours ?? this.workingHours,
       specialties: specialties ?? this.specialties,
-      assignedAppointmentsCount: assignedAppointmentsCount ?? this.assignedAppointmentsCount,
+      assignedAppointmentsCount:
+          assignedAppointmentsCount ?? this.assignedAppointmentsCount,
+      profileId: clearProfile ? null : profileId ?? this.profileId,
     );
   }
 }

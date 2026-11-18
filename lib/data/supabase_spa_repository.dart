@@ -64,8 +64,17 @@ class SupabaseSpaRepository implements SpaRepository {
           .eq('estado', 'pagado')
           .order('fecha_pago', ascending: false),
       _db.from('cabinas').select().eq('activo', true).order('orden'),
-      _db.from('categorias_servicio').select('id, nombre'),
+      _db
+          .from('categorias_servicio')
+          .select('id, nombre, activo')
+          .order('nombre'),
       _db.from('configuracion_spa').select().maybeSingle(),
+      // RLS: la administración ve todas las cuentas; una especialista, la suya.
+      _db
+          .from('perfiles')
+          .select('id, nombre, activo')
+          .eq('rol', 'trabajador')
+          .order('nombre'),
     ]);
 
     final cabins = results[7] as List<Row>;
@@ -123,7 +132,35 @@ class SupabaseSpaRepository implements SpaRepository {
           .map(staffPaymentFromRow)
           .toList(),
       cabins: [for (final c in cabins) c['nombre'] as String],
+      categories: [
+        for (final c in results[8] as List<Row>)
+          if (c['activo'] != false) c['nombre'] as String,
+      ],
+      staffAccounts: [
+        for (final p in results[10] as List<Row>)
+          StaffAccount(
+            id: p['id'] as String,
+            name: p['nombre'] as String? ?? '',
+            active: p['activo'] != false,
+          ),
+      ],
     );
+  }
+
+  @override
+  void Function() listenForChanges(void Function() onChange) {
+    // Un solo canal para todo el esquema: cualquier cambio visible para la
+    // cuenta (RLS) dispara la recarga. Las tablas publicadas están en la
+    // migración realtime_operacion.
+    final channel = _db
+        .channel('luna-spa-cambios')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          callback: (_) => onChange(),
+        )
+        .subscribe();
+    return () => _db.removeChannel(channel);
   }
 
   /// "10:00:00" → "10:00".

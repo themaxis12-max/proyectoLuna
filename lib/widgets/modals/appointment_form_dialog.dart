@@ -211,6 +211,24 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
         _error('Por favor ingresa nombre y teléfono del nuevo cliente.');
         return;
       }
+      String digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
+      final typedName = normalize(_name.text.trim());
+      final typedPhone = digits(_phone.text);
+      final existing = widget.spa.clients
+          .where(
+            (c) =>
+                normalize(c.name.trim()) == typedName ||
+                (typedPhone.length >= 7 && digits(c.phone) == typedPhone),
+          )
+          .firstOrNull;
+      if (existing != null) {
+        _error(
+          'Ya existe la clienta ${existing.name}'
+          '${existing.phone.isEmpty ? '' : ' (${existing.phone})'}. '
+          'Selecciónala de la lista en lugar de crearla de nuevo.',
+        );
+        return;
+      }
       created = ClientModel(
         id: newId(),
         name: _name.text.trim(),
@@ -322,6 +340,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           clientPhone: clientPhone,
           clientEmail: clientEmail,
           clientAvatar: clientAvatar,
+          clientId: created?.id ?? _client?.id,
           serviceName: service.name,
           serviceCategory: service.category,
           durationMinutes: service.durationMinutes,
@@ -350,6 +369,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       clientPhone: clientPhone,
       clientEmail: clientEmail,
       clientAvatar: clientAvatar,
+      clientId: created?.id ?? _client?.id,
       serviceName: service.name,
       serviceCategory: service.category,
       durationMinutes: service.durationMinutes,
@@ -1152,6 +1172,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
     spa.addAppointment(
       AppointmentModel(
         id: newId(),
+        clientId: c.id,
         clientName: c.name,
         clientPhone: c.phone,
         clientEmail: c.email,

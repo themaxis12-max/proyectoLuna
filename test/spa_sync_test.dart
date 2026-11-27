@@ -54,14 +54,25 @@ class FakeRepository implements SpaRepository {
   }) => _record('resetPassword $workerId');
 
   /// Simula el aviso de Realtime de otra computadora.
-  void Function()? notifyChange;
+  void Function(SpaChange change)? notifyChange;
   bool listening = false;
 
   @override
-  void Function() listenForChanges(void Function() onChange) {
+  void Function() listenForChanges(void Function(SpaChange change) onChange) {
     notifyChange = onChange;
     listening = true;
     return () => listening = false;
+  }
+
+  int partialLoads = 0;
+
+  @override
+  Future<List<AppointmentModel>> loadAppointments(List<String> ids) async {
+    partialLoads++;
+    return [
+      for (final a in snapshot.appointments)
+        if (ids.contains(a.id)) a,
+    ];
   }
 
   @override
@@ -71,8 +82,17 @@ class FakeRepository implements SpaRepository {
   Future<void> saveService(ServiceModel s) => _record('saveService ${s.name}');
 
   @override
-  Future<void> saveWorker(WorkerModel w, {required List<String> serviceIds}) =>
-      _record('saveWorker ${w.name} ${serviceIds.length}');
+  Future<void> saveWorker(
+    WorkerModel w, {
+    required List<String> serviceIds,
+    bool linkChanged = false,
+  }) {
+    linkChanges.add(linkChanged);
+    return _record('saveWorker ${w.name} ${serviceIds.length}');
+  }
+
+  /// Valor de linkChanged de cada saveWorker.
+  final linkChanges = <bool>[];
 
   @override
   Future<void> saveAppointment(AppointmentDraft d) {
@@ -149,6 +169,8 @@ Future<(SpaDataService, FakeRepository)> _connected() async {
 void main() {
   revisionTests();
   revisionTests2();
+  partialReloadTests();
+  idTests();
   test('sin repositorio todo queda en memoria', () async {
     final spa = demoSpaData();
     expect(spa.isConnected, isFalse);
@@ -312,9 +334,9 @@ void main() {
     expect(spa.lastRefresh, isNotNull);
 
     // Varios avisos seguidos (cita + servicio + pago) → una sola recarga.
-    repo.notifyChange!();
-    repo.notifyChange!();
-    repo.notifyChange!();
+    repo.notifyChange!(const SpaChange('clientes'));
+    repo.notifyChange!(const SpaChange('clientes'));
+    repo.notifyChange!(const SpaChange('clientes'));
     await Future<void>.delayed(
       SpaDataService.refreshDelay + const Duration(milliseconds: 200),
     );
@@ -536,5 +558,99 @@ void revisionTests2() {
     spa.updateWorker(w.copyWith(profileId: 'cuenta-x'));
     expect(spa.workerForUser(id: 'cuenta-y', name: w.name), isNull);
     expect(spa.workerForUser(id: 'cuenta-x', name: 'otro')?.id, w.id);
+  });
+}
+
+void partialReloadTests() {
+  test('un aviso de una cita recarga solo esa cita', () async {
+    final base = demoSpaData();
+    final repo = FakeRepository(_snapshotOf(base));
+    final spa = SpaDataService();
+    await spa.attachRepository(repo);
+    final target = spa.appointments.first;
+    // Otra computadora cambió las notas de esa cita.
+    repo.snapshot = SpaSnapshot(
+      clients: repo.snapshot.clients,
+      services: repo.snapshot.services,
+      workers: repo.snapshot.workers,
+      appointments: [
+        for (final a in repo.snapshot.appointments)
+          a.id == target.id ? a.copyWith(notes: 'Cambiada en otra PC') : a,
+      ],
+      cabins: repo.snapshot.cabins,
+    );
+    repo.notifyChange!(SpaChange('citas', appointmentId: target.id));
+    repo.notifyChange!(SpaChange('pagos', appointmentId: target.id));
+    await Future<void>.delayed(
+      SpaDataService.refreshDelay + const Duration(milliseconds: 200),
+    );
+    expect(repo.loads, 1, reason: 'no se recargó todo');
+    expect(repo.partialLoads, 1);
+    expect(
+      spa.appointments.firstWhere((a) => a.id == target.id).notes,
+      'Cambiada en otra PC',
+    );
+    expect(spa.appointments.length, base.appointments.length);
+    await spa.attachRepository(null);
+  });
+
+  test('una cita que ya no vuelve se quita de la pantalla', () async {
+    final repo = FakeRepository(_snapshotOf(demoSpaData()));
+    final spa = SpaDataService();
+    await spa.attachRepository(repo);
+    final gone = spa.appointments.first;
+    repo.snapshot = SpaSnapshot(
+      clients: repo.snapshot.clients,
+      services: repo.snapshot.services,
+      workers: repo.snapshot.workers,
+      appointments: [
+        for (final a in repo.snapshot.appointments)
+          if (a.id != gone.id) a,
+      ],
+      cabins: repo.snapshot.cabins,
+    );
+    repo.notifyChange!(SpaChange('citas', appointmentId: gone.id));
+    await Future<void>.delayed(
+      SpaDataService.refreshDelay + const Duration(milliseconds: 200),
+    );
+    expect(spa.appointments.any((a) => a.id == gone.id), isFalse);
+    await spa.attachRepository(null);
+  });
+}
+
+void idTests() {
+  test('dos especialistas con el mismo nombre: la cita se guarda con la correcta', () async {
+    final base = demoSpaData();
+    final first = base.workers.first;
+    final twin = first.copyWith(id: 'gemela', email: 'gemela@test.local');
+    final repo = FakeRepository(
+      SpaSnapshot(
+        clients: [...base.clients],
+        services: [...base.services],
+        workers: [...base.workers, twin],
+        appointments: [...base.appointments],
+        cabins: const ['Cabina A', 'Cabina B'],
+      ),
+    );
+    final spa = SpaDataService(repository: repo);
+    await spa.load();
+    final apt = spa.appointments.first.copyWith(
+      id: 'cita-gemela',
+      workerName: twin.name,
+      workerId: twin.id,
+      status: 'Confirmada',
+    );
+    spa.addAppointment(apt);
+    await spa.pendingWrites;
+    expect(repo.drafts.last.workerId, 'gemela');
+  });
+
+  test('editar la ficha sin tocar la cuenta no la reescribe', () async {
+    final (spa, repo) = await _connected();
+    final w = spa.workers.first;
+    spa.updateWorker(w.copyWith(phone: '5550000'));
+    spa.updateWorker(w.copyWith(profileId: 'cuenta-nueva'));
+    await spa.pendingWrites;
+    expect(repo.linkChanges, [false, true]);
   });
 }

@@ -30,7 +30,7 @@ class UserModel {
       case UserRole.administradora:
         return 'Administradora General';
       case UserRole.especialista:
-        return 'Especialista / Terapeuta';
+        return 'Especialista';
     }
   }
 

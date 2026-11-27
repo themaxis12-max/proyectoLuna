@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/utils/spa_clock.dart';
+import '../models/appointment_model.dart';
 import '../models/client_model.dart';
 import '../models/payment_model.dart';
 import '../models/promotion_model.dart';
@@ -26,7 +27,7 @@ class SupabaseSpaRepository implements SpaRepository {
 
   static const _appointmentSelect =
       '*, clientes(id, nombre, telefono, email), cabinas(nombre), pagos(*), '
-      'cita_servicios(inicio, precio_acordado, duracion_min, '
+      'cita_servicios(inicio, precio_acordado, duracion_min, servicio_id, trabajador_id, '
       'servicios(nombre, categorias_servicio(nombre)), trabajadores(nombre))';
 
   static const _requestSelect =
@@ -192,19 +193,44 @@ class SupabaseSpaRepository implements SpaRepository {
   }
 
   @override
-  void Function() listenForChanges(void Function() onChange) {
+  void Function() listenForChanges(void Function(SpaChange change) onChange) {
     // Un solo canal para todo el esquema: cualquier cambio visible para la
-    // cuenta (RLS) dispara la recarga. Las tablas publicadas están en la
-    // migración realtime_operacion.
+    // cuenta (RLS) dispara la recarga. Las tablas publicadas están en las
+    // migraciones realtime_operacion y guardado_en_un_paso.
     final channel = _db
         .channel('luna-spa-cambios')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
-          callback: (_) => onChange(),
+          callback: (payload) => onChange(changeOf(payload)),
         )
         .subscribe();
     return () => _db.removeChannel(channel);
+  }
+
+  /// Traduce un aviso de Realtime: en citas, sus servicios y sus pagos se
+  /// identifica la cita para recargar solo esa. (De un borrado solo llega
+  /// la llave: sin cita_id se recarga todo.)
+  static SpaChange changeOf(PostgresChangePayload payload) {
+    final record = payload.newRecord.isNotEmpty
+        ? payload.newRecord
+        : payload.oldRecord;
+    final id = switch (payload.table) {
+      'citas' => record['id'],
+      'cita_servicios' || 'pagos' => record['cita_id'],
+      _ => null,
+    };
+    return SpaChange(payload.table, appointmentId: id is String ? id : null);
+  }
+
+  @override
+  Future<List<AppointmentModel>> loadAppointments(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _db
+        .from('citas')
+        .select(_appointmentSelect)
+        .inFilter('id', ids);
+    return rows.map(appointmentFromRow).toList();
   }
 
   /// "10:00:00" → "10:00".
@@ -247,32 +273,12 @@ class SupabaseSpaRepository implements SpaRepository {
   Future<void> saveWorker(
     WorkerModel worker, {
     required List<String> serviceIds,
-  }) async {
-    await _db.from('trabajadores').upsert(workerToRow(worker));
-
-    // Jornada: se reemplaza completa.
-    await _db
-        .from('horarios_laborales')
-        .delete()
-        .eq('trabajador_id', worker.id);
-    final hours = workingHoursToRows(worker.id, worker.workingHours);
-    if (hours.isNotEmpty) await _db.from('horarios_laborales').insert(hours);
-
-    // Servicios habilitados: los que salen se desactivan (no se borran porque
-    // las citas pasadas los referencian).
-    if (serviceIds.isNotEmpty) {
-      await _db.from('trabajador_servicio').upsert([
-        for (final id in serviceIds)
-          {'trabajador_id': worker.id, 'servicio_id': id, 'activo': true},
-      ], onConflict: 'trabajador_id,servicio_id');
-    }
-    var off = _db
-        .from('trabajador_servicio')
-        .update({'activo': false})
-        .eq('trabajador_id', worker.id);
-    if (serviceIds.isNotEmpty) off = off.not('servicio_id', 'in', serviceIds);
-    await off;
-  }
+    bool linkChanged = false,
+  }) => _db.rpc('guardar_trabajador', params: workerParams(
+    worker,
+    serviceIds: serviceIds,
+    linkChanged: linkChanged,
+  ));
 
   @override
   Future<void> saveAppointment(AppointmentDraft d) async {
@@ -368,19 +374,10 @@ class SupabaseSpaRepository implements SpaRepository {
   Future<void> savePromotion(
     PromotionModel promotion, {
     required List<String> serviceIds,
-  }) async {
-    await _db.from('promociones').upsert(promotionToRow(promotion));
-    await _db
-        .from('promocion_servicios')
-        .delete()
-        .eq('promocion_id', promotion.id);
-    if (serviceIds.isNotEmpty) {
-      await _db.from('promocion_servicios').insert([
-        for (final s in serviceIds)
-          {'promocion_id': promotion.id, 'servicio_id': s},
-      ]);
-    }
-  }
+  }) => _db.rpc(
+    'guardar_promocion',
+    params: promotionParams(promotion, serviceIds: serviceIds),
+  );
 
   @override
   Future<void> addStaffPayment(

@@ -1,30 +1,36 @@
 // Asigna una contraseña nueva a la cuenta de una especialista (cuando la
-// olvidó). Solo la administración puede usarla, y solo sobre cuentas con
-// rol trabajador: no sirve para cambiar la contraseña de otra administradora.
+// olvidó) y cierra las sesiones que tuviera abiertas. Solo la administración
+// puede usarla, y solo sobre cuentas con rol trabajador: no sirve para
+// cambiar la contraseña de otra administradora.
 //
 // Cambiar la contraseña de otra persona requiere la clave secreta de
 // Supabase, que solo existe aquí, en el servidor.
+//
+// La app es de escritorio: no necesita CORS, así que no se habilita.
+// Los errores internos se registran en el servidor y la app recibe un
+// mensaje general.
 //
 // Entrada (JSON): { trabajador_id, password }
 // Resultado: { ok: true } o { error } con un mensaje legible.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
 function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...cors, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+// Registra el detalle técnico y devuelve un mensaje general.
+function fail(step: string, detail: unknown) {
+  console.error(`restablecer-contrasena-trabajador: ${step}`, detail);
+  return respond(500, {
+    error: "No se pudo cambiar la contraseña. Intenta de nuevo en un momento.",
   });
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return respond(405, { error: "Método no permitido." });
 
   const db = createClient(
@@ -82,7 +88,23 @@ Deno.serve(async (req) => {
     password,
   });
   if (error) {
-    return respond(400, { error: `No se pudo cambiar la contraseña: ${error.message}` });
+    // Los avisos de contraseña débil sí se muestran: ayudan a elegir otra.
+    if (/weak|pwned|known|characters/i.test(error.message)) {
+      return respond(400, {
+        error: "Esa contraseña es muy débil o aparece en filtraciones conocidas. Elige otra.",
+      });
+    }
+    return fail("updateUserById", error);
+  }
+
+  // 4. Quien tuviera la sesión abierta queda fuera (función en la base,
+  //    migración guardado_en_un_paso).
+  const { error: signOutError } = await db.rpc("cerrar_sesiones_usuario", {
+    p_user_id: trabajador.perfil_id,
+  });
+  if (signOutError) {
+    // La contraseña ya cambió: se avisa en el registro sin fallar.
+    console.error("restablecer-contrasena-trabajador: cerrar_sesiones_usuario", signOutError);
   }
   return respond(200, { ok: true });
 });

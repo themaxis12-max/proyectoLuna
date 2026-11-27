@@ -173,14 +173,26 @@ class AuthService extends ChangeNotifier {
     return 'No se pudo cambiar la contraseña: $message';
   }
 
-  Future<void> logout() async {
+  /// Cierra la sesión. [notice] es un aviso para la pantalla de inicio de
+  /// sesión (por ejemplo, que se cerró por inactividad).
+  Future<void> logout({String? notice}) async {
     try {
       await _client.auth.signOut();
     } catch (_) {
       // Sin conexión igual se cierra la sesión local.
     }
     _currentUser = null;
+    _logoutNotice = notice;
     notifyListeners();
+  }
+
+  String? _logoutNotice;
+
+  /// Devuelve el aviso del último cierre de sesión una sola vez.
+  String? takeLogoutNotice() {
+    final notice = _logoutNotice;
+    _logoutNotice = null;
+    return notice;
   }
 
   @override

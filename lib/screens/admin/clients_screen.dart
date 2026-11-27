@@ -10,6 +10,7 @@ import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
+import '../../widgets/discard_guard.dart';
 import '../../widgets/modals/appointment_form_dialog.dart';
 
 /// Paleta del diseño Stitch aprobado ("Clientes - Gestión e Historial").
@@ -227,273 +228,282 @@ class _ClientsScreenState extends State<ClientsScreen> {
           ),
         );
 
+    // Al cerrar con cambios sin guardar se pregunta antes de descartarlos.
+    String formState() => [name.text, phone.text, notes.text, active].join("|");
+    final initialState = formState();
+    bool dirty() => formState() != initialState;
+
     showDialog<void>(
       context: context,
       barrierColor: const Color(0xFF25323E).withValues(alpha: 0.4),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => Dialog(
-          backgroundColor: _P.lowest,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 512),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              editing == null
-                                  ? 'NUEVO REGISTRO'
-                                  : 'EDICIÓN DE FICHA',
-                              style: _caption(color: _P.primary),
-                            ),
-                            Text(
-                              editing == null
-                                  ? 'Registrar Nuevo Cliente'
-                                  : 'Editar Cliente',
-                              style: _serif(22),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              editing == null
-                                  ? 'Ingresa los datos esenciales para incorporar al cliente a la base de Luna Spa.'
-                                  : 'Actualiza los datos de contacto y las notas del cliente.',
-                              style: _sans(13),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        color: _P.textVariant,
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  label('Nombre Completo', required: true),
-                  TextField(
-                    controller: name,
-                    style: _sans(13, color: _P.text),
-                    decoration: deco(
-                      'Ej. Francisca Valenzuela',
-                      nameError || nameTaken,
-                    ),
-                  ),
-                  if (nameError || nameTaken)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        nameError
-                            ? 'El nombre completo es obligatorio (mínimo 3 caracteres).'
-                            : 'Ya existe un cliente con ese nombre. Agrega un apellido para distinguirlo.',
-                        style: _caption(color: _P.error),
-                      ),
-                    ),
-                  const SizedBox(height: 14),
-                  label('Teléfono Celular', required: true),
-                  TextField(
-                    controller: phone,
-                    keyboardType: TextInputType.phone,
-                    style: _sans(13, color: _P.text),
-                    decoration: deco(
-                      '+56 9 1234 5678',
-                      phoneError || phoneOwner != null,
-                      icon: Icons.call_outlined,
-                    ),
-                  ),
-                  if (phoneError || phoneOwner != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        phoneError
-                            ? 'Ingresa un teléfono válido de contacto.'
-                            : 'Este teléfono ya es de ${phoneOwner!.name}. '
-                                  'Búscala en la lista en lugar de crearla de nuevo.',
-                        style: _caption(color: _P.error),
-                      ),
-                    ),
-                  const SizedBox(height: 14),
-                  label('Estado'),
-                  Row(
-                    children: [
-                      for (final option in const [
-                        (true, 'Activo'),
-                        (false, 'Inactivo'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 20),
-                          child: InkWell(
-                            onTap: () => setModal(() => active = option.$1),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  active == option.$1
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_unchecked,
-                                  size: 18,
-                                  color: _P.primary,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  option.$2,
-                                  style: _sans(13, color: _P.text),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  label(
-                    'Notas, Alergias o Preferencias',
-                    trailing: Text('Opcional', style: _caption()),
-                  ),
-                  TextField(
-                    controller: notes,
-                    maxLines: 3,
-                    style: _sans(13, color: _P.text),
-                    decoration: deco(
-                      'Especifique sensibilidades, preferencias de aromaterapia o consideraciones para sus masajes...',
-                      false,
-                    ).copyWith(hintMaxLines: 3),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: _P.tertiaryFixed,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
+        builder: (ctx, setModal) => DiscardGuard(
+          isDirty: dirty,
+          child: Dialog(
+            backgroundColor: _P.lowest,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 512),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.verified_outlined,
-                          size: 18,
-                          color: _P.onTertiaryFixed,
-                        ),
-                        const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            'El cliente queda disponible inmediatamente para agendamiento de citas en cabinas.',
-                            style: _caption(color: _P.onTertiaryFixed),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                editing == null
+                                    ? 'NUEVO REGISTRO'
+                                    : 'EDICIÓN DE FICHA',
+                                style: _caption(color: _P.primary),
+                              ),
+                              Text(
+                                editing == null
+                                    ? 'Registrar Nuevo Cliente'
+                                    : 'Editar Cliente',
+                                style: _serif(22),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                editing == null
+                                    ? 'Ingresa los datos esenciales para incorporar al cliente a la base de Luna Spa.'
+                                    : 'Actualiza los datos de contacto y las notas del cliente.',
+                                style: _sans(13),
+                              ),
+                            ],
                           ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 20),
+                          color: _P.textVariant,
+                          onPressed: () => Navigator.of(ctx).maybePop(),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
+                    const SizedBox(height: 18),
+                    label('Nombre Completo', required: true),
+                    TextField(
+                      controller: name,
+                      style: _sans(13, color: _P.text),
+                      decoration: deco(
+                        'Ej. Francisca Valenzuela',
+                        nameError || nameTaken,
+                      ),
+                    ),
+                    if (nameError || nameTaken)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          'Cancelar',
-                          style: _sans(
-                            12,
-                            color: _P.text,
-                            weight: FontWeight.w600,
-                          ),
+                          nameError
+                              ? 'El nombre completo es obligatorio (mínimo 3 caracteres).'
+                              : 'Ya existe un cliente con ese nombre. Agrega un apellido para distinguirlo.',
+                          style: _caption(color: _P.error),
                         ),
                       ),
-                      _primaryButton(
-                        editing == null ? 'Guardar Cliente' : 'Guardar Cambios',
-                        Icons.check,
-                        () {
-                          final n = name.text.trim();
-                          final p = phone.text.trim();
-                          final digits = digitsOnly(p);
-                          setModal(() {
-                            nameError = n.length < 3;
-                            phoneError = digits.length < 7;
-                            nameTaken = spa.clients.any(
-                              (c) =>
-                                  c.id != editing?.id &&
-                                  normalize(c.name.trim()) == normalize(n),
-                            );
-                            phoneOwner = digits.length < 7
-                                ? null
-                                : spa.clients
-                                      .where(
-                                        (c) =>
-                                            c.id != editing?.id &&
-                                            digitsOnly(c.phone) ==
-                                                digits,
-                                      )
-                                      .firstOrNull;
-                          });
-                          if (nameError ||
-                              phoneError ||
-                              nameTaken ||
-                              phoneOwner != null) {
-                            return;
-                          }
-                          final status = active ? 'Activa' : 'Inactiva';
-                          if (editing == null) {
-                            spa.addClient(
-                              ClientModel(
-                                id: newId(),
-                                name: n,
-                                email: '',
-                                phone: p,
-                                avatarUrl:
-                                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
-                                status: status,
-                                totalVisits: 0,
-                                lastVisit: SpaClock.now(),
-                                notes: notes.text.trim(),
-                              ),
-                            );
-                            // Como en el diseño, se vuelve a la primera página
-                            // para ver al cliente recién creado.
-                            setState(() => _page = 0);
-                          } else {
-                            // Se construye completo para dejar un solo
-                            // campo de notas, como en el diseño.
-                            spa.updateClient(
-                              ClientModel(
-                                id: editing.id,
-                                name: n,
-                                email: editing.email,
-                                phone: p,
-                                avatarUrl: editing.avatarUrl,
-                                status: status,
-                                totalVisits: editing.totalVisits,
-                                lastVisit: editing.lastVisit,
-                                notes: notes.text.trim(),
-                                // Este formulario no los edita: se conservan.
-                                allergies: editing.allergies,
-                                preferences: editing.preferences,
-                              ),
-                            );
-                          }
-                          Navigator.of(ctx).pop();
-                          _toast(
-                            editing == null
-                                ? 'Cliente incorporado al registro de Luna Spa.'
-                                : 'Ficha de cliente actualizada exitosamente.',
-                          );
-                        },
+                    const SizedBox(height: 14),
+                    label('Teléfono Celular', required: true),
+                    TextField(
+                      controller: phone,
+                      keyboardType: TextInputType.phone,
+                      style: _sans(13, color: _P.text),
+                      decoration: deco(
+                        '+56 9 1234 5678',
+                        phoneError || phoneOwner != null,
+                        icon: Icons.call_outlined,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    if (phoneError || phoneOwner != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          phoneError
+                              ? 'Ingresa un teléfono válido de contacto.'
+                              : 'Este teléfono ya es de ${phoneOwner!.name}. '
+                                    'Búscala en la lista en lugar de crearla de nuevo.',
+                          style: _caption(color: _P.error),
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    label('Estado'),
+                    Row(
+                      children: [
+                        for (final option in const [
+                          (true, 'Activo'),
+                          (false, 'Inactivo'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 20),
+                            child: InkWell(
+                              onTap: () => setModal(() => active = option.$1),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    active == option.$1
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_unchecked,
+                                    size: 18,
+                                    color: _P.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    option.$2,
+                                    style: _sans(13, color: _P.text),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    label(
+                      'Notas, Alergias o Preferencias',
+                      trailing: Text('Opcional', style: _caption()),
+                    ),
+                    TextField(
+                      controller: notes,
+                      maxLines: 3,
+                      style: _sans(13, color: _P.text),
+                      decoration: deco(
+                        'Especifique sensibilidades, preferencias de aromaterapia o consideraciones para sus masajes...',
+                        false,
+                      ).copyWith(hintMaxLines: 3),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _P.tertiaryFixed,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_outlined,
+                            size: 18,
+                            color: _P.onTertiaryFixed,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'El cliente queda disponible inmediatamente para agendamiento de citas en cabinas.',
+                              style: _caption(color: _P.onTertiaryFixed),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).maybePop(),
+                          child: Text(
+                            'Cancelar',
+                            style: _sans(
+                              12,
+                              color: _P.text,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        _primaryButton(
+                          editing == null
+                              ? 'Guardar Cliente'
+                              : 'Guardar Cambios',
+                          Icons.check,
+                          () {
+                            final n = name.text.trim();
+                            final p = phone.text.trim();
+                            final digits = digitsOnly(p);
+                            setModal(() {
+                              nameError = n.length < 3;
+                              phoneError = digits.length < 7;
+                              nameTaken = spa.clients.any(
+                                (c) =>
+                                    c.id != editing?.id &&
+                                    normalize(c.name.trim()) == normalize(n),
+                              );
+                              phoneOwner = digits.length < 7
+                                  ? null
+                                  : spa.clients
+                                        .where(
+                                          (c) =>
+                                              c.id != editing?.id &&
+                                              digitsOnly(c.phone) == digits,
+                                        )
+                                        .firstOrNull;
+                            });
+                            if (nameError ||
+                                phoneError ||
+                                nameTaken ||
+                                phoneOwner != null) {
+                              return;
+                            }
+                            final status = active ? 'Activa' : 'Inactiva';
+                            if (editing == null) {
+                              spa.addClient(
+                                ClientModel(
+                                  id: newId(),
+                                  name: n,
+                                  email: '',
+                                  phone: p,
+                                  avatarUrl:
+                                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120',
+                                  status: status,
+                                  totalVisits: 0,
+                                  lastVisit: SpaClock.now(),
+                                  notes: notes.text.trim(),
+                                ),
+                              );
+                              // Como en el diseño, se vuelve a la primera página
+                              // para ver al cliente recién creado.
+                              setState(() => _page = 0);
+                            } else {
+                              // Se construye completo para dejar un solo
+                              // campo de notas, como en el diseño.
+                              spa.updateClient(
+                                ClientModel(
+                                  id: editing.id,
+                                  name: n,
+                                  email: editing.email,
+                                  phone: p,
+                                  avatarUrl: editing.avatarUrl,
+                                  status: status,
+                                  totalVisits: editing.totalVisits,
+                                  lastVisit: editing.lastVisit,
+                                  notes: notes.text.trim(),
+                                  // Este formulario no los edita: se conservan.
+                                  allergies: editing.allergies,
+                                  preferences: editing.preferences,
+                                ),
+                              );
+                            }
+                            Navigator.of(ctx).pop();
+                            _toast(
+                              editing == null
+                                  ? 'Cliente incorporado al registro de Luna Spa.'
+                                  : 'Ficha de cliente actualizada exitosamente.',
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -912,8 +922,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
       if (_filter == 'inactive' && _isActive(c)) return false;
       if (query.isEmpty) return true;
       return normalize(c.name).contains(query) ||
-          (digits.isNotEmpty &&
-              digitsOnly(c.phone).contains(digits));
+          (digits.isNotEmpty && digitsOnly(c.phone).contains(digits));
     }).toList();
 
     final pages = filtered.isEmpty ? 1 : (filtered.length / _pageSize).ceil();
@@ -1140,11 +1149,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
               flex: 6,
               child: Row(
                 children: [
-                  _avatar(
-                    c.name,
-                    14,
-                    _caption(color: _P.onSecondaryContainer),
-                  ),
+                  _avatar(c.name, 14, _caption(color: _P.onSecondaryContainer)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -1258,25 +1263,29 @@ class _ClientsScreenState extends State<ClientsScreen> {
   );
 
   Widget _footer(String text, int page, int pages) {
-    Widget nav(String label, IconData icon, bool leading, VoidCallback? onTap) =>
-        InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: onTap,
-          child: Opacity(
-            opacity: onTap == null ? 0.4 : 1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (leading) Icon(icon, size: 16, color: _P.textVariant),
-                  Text(label, style: _caption()),
-                  if (!leading) Icon(icon, size: 16, color: _P.textVariant),
-                ],
-              ),
-            ),
+    Widget nav(
+      String label,
+      IconData icon,
+      bool leading,
+      VoidCallback? onTap,
+    ) => InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.4 : 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading) Icon(icon, size: 16, color: _P.textVariant),
+              Text(label, style: _caption()),
+              if (!leading) Icon(icon, size: 16, color: _P.textVariant),
+            ],
           ),
-        );
+        ),
+      ),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(

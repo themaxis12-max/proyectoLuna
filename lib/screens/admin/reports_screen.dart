@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
+import '../../services/cash_summary.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
@@ -96,7 +97,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'No hay especialistas registradas. Agrega una en Trabajadores para registrar pagos.',
+            'No hay especialistas registradas. Agrega una en Especialistas para registrar pagos.',
           ),
         ),
       );
@@ -174,7 +175,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Registrar Pago a Empleado', style: _title()),
+                              Text('Registrar pago a especialista', style: _title()),
                               Text(
                                 'Asignar egreso por honorario o comisión',
                                 style: _caption(),
@@ -195,7 +196,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        label('Especialista / Colaborador'),
+                        label('Especialista'),
                         DropdownButtonFormField<String>(
                           initialValue: worker,
                           isExpanded: true,
@@ -310,7 +311,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 messenger.showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'Pago a empleado registrado exitosamente.',
+                                      'Pago a especialista registrado.',
                                     ),
                                   ),
                                 );
@@ -361,39 +362,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final c = b.date.compareTo(a.date);
         return c != 0 ? c : a.time.compareTo(b.time);
       });
-    int count(String s) => all.where((a) => a.status == s).length;
-    final finished = count('Finalizada');
-    final pending = count('Pendiente') + count('Confirmada');
-    final cancelled = count('Cancelada');
-    final inProgress = count('En curso');
-    final active = all.where((a) => a.status != 'Cancelada').toList();
-
-    // Cobros de las citas vigentes del periodo.
-    final totalAmount = active.fold(0.0, (s, a) => s + a.totalAmount);
-    final received = active.fold(0.0, (s, a) => s + a.amountPaid);
-    final balance = active.fold(0.0, (s, a) => s + a.balanceDue);
-
-    // Caja (regla del diseño): "Ingresos", "Dinero recibido" y el desglose
-    // por medio de pago salen de lo mismo: lo pagado en las citas vigentes
-    // cuya fecha cae en el periodo. Lo que no es efectivo ni transferencia
-    // (o no tiene medio registrado) se cuenta como tarjeta.
-    final payments = active.expand((a) => a.payments).toList();
-    // Los reembolsos restan, igual que en lo pagado de cada cita.
-    double byMethod(bool Function(String) test) => payments
-        .where((p) => test(p.paymentMethod.toLowerCase()))
-        .fold(
-          0.0,
-          (s, p) => p.type.toLowerCase().contains('reembolso')
-              ? s - p.amount
-              : s + p.amount,
-        );
-    final cash = byMethod((m) => m.contains('efectivo'));
-    final transfer = byMethod((m) => m.contains('transfer'));
-    final income = received;
-    final card = income - cash - transfer;
-
+    // Totales de caja del periodo (reglas en CashSummary, con pruebas).
     final staff = spa.staffPayments.where((p) => inPeriod(p.date)).toList();
-    final expenses = staff.fold(0.0, (s, p) => s + p.amount);
+    final summary = CashSummary.of(all, staff);
+    final finished = summary.finished;
+    final pending = summary.pending;
+    final cancelled = summary.cancelled;
+    final inProgress = summary.inProgress;
+    final totalAmount = summary.totalAmount;
+    final received = summary.received;
+    final balance = summary.balance;
+    final cash = summary.cash;
+    final transfer = summary.transfer;
+    final income = summary.income;
+    final card = summary.card;
+    final expenses = summary.expenses;
 
     // Servicios más solicitados (hasta 4). Como en el diseño, cuentan todas
     // las citas del periodo, también las canceladas.
@@ -1188,7 +1171,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   child: _sectionTitle(
                     Icons.insights,
                     'Resultado Financiero del Periodo',
-                    'Balance operativo entre ingresos netos recaudados y desembolsos a colaboradores',
+                    'Balance operativo entre ingresos netos recaudados y pagos a especialistas',
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1534,14 +1517,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   child: _sectionTitle(
                     Icons.badge_outlined,
                     'Gastos de Personal',
-                    'Registro de honorarios, comisiones y liquidaciones abonadas a terapeutas',
+                    'Registro de honorarios, comisiones y liquidaciones pagadas a especialistas',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
                   child: _PillButton(
                     icon: Icons.add,
-                    label: 'Registrar pago a empleado',
+                    label: 'Registrar pago a especialista',
                     bg: _P.primary,
                     fg: Colors.white,
                     onTap: () => _openStaffPayment(spa),

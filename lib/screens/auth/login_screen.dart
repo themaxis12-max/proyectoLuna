@@ -65,6 +65,13 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _errorMessage;
   _LoginRole? _selectedRole;
 
+  @override
+  void initState() {
+    super.initState();
+    // Por qué se cerró la sesión anterior (p. ej. por inactividad).
+    _errorMessage = context.read<AuthService>().takeLogoutNotice();
+  }
+
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -196,7 +203,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  isAdmin ? 'MODO: ADMINISTRADOR' : 'MODO: TERAPEUTA',
+                  isAdmin ? 'MODO: ADMINISTRADOR' : 'MODO: ESPECIALISTA',
                   style: _sans(
                     size: 8.5,
                     weight: FontWeight.w700,
@@ -887,7 +894,7 @@ class _RoleCardState extends State<_RoleCard> {
                                 : _LoginPalette.text,
                           ),
                           child: Text(
-                            isAdmin ? 'Administrador' : 'Empleado / Terapeuta',
+                            isAdmin ? 'Administrador' : 'Especialista',
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -953,7 +960,7 @@ class _RoleCardState extends State<_RoleCard> {
                                 child: Text(
                                   isAdmin
                                       ? 'Ingresar como Administrador'
-                                      : 'Ingresar como Terapeuta',
+                                      : 'Ingresar como especialista',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: _sans(

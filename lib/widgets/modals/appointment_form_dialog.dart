@@ -9,6 +9,7 @@ import '../../models/client_model.dart';
 import '../../models/service_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
+import '../discard_guard.dart';
 
 /// Formulario "Nueva cita de atención" / "Editar cita" del diseño Stitch
 /// aprobado (pantalla Gestión de Citas).
@@ -171,7 +172,25 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       _worker = _workers.firstOrNull;
       _resetDeposit();
     }
+    _initialState = _formState();
   }
+
+  /// Foto de todo lo que la persona puede cambiar, para saber al cerrar si
+  /// hay algo sin guardar.
+  late final String _initialState;
+  String _formState() => [
+    _newClient,
+    _client?.id,
+    _service?.id,
+    _worker?.id,
+    _date,
+    _time,
+    _status,
+    _depositReceived,
+    _method,
+    for (final c in [_name, _phone, _email, _deposit, _reference, _notes])
+      c.text,
+  ].join('|');
 
   @override
   void dispose() {
@@ -248,7 +267,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           .firstOrNull;
       if (existing != null) {
         _error(
-          'Ya existe la clienta ${existing.name}'
+          'Ya existe el cliente ${existing.name}'
           '${existing.phone.isEmpty ? '' : ' (${existing.phone})'}. '
           'Selecciónala de la lista en lugar de crearla de nuevo.',
         );
@@ -374,6 +393,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           totalAmount: total,
           workerName: worker.name,
           workerAvatar: worker.avatarUrl,
+          workerId: worker.id,
+          serviceId: service.id,
           date: DateTime(_date.year, _date.month, _date.day),
           time: _timeText,
           status: _status,
@@ -403,6 +424,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       totalAmount: total,
       workerName: worker.name,
       workerAvatar: worker.avatarUrl,
+      workerId: worker.id,
+      serviceId: service.id,
       date: DateTime(_date.year, _date.month, _date.day),
       time: _timeText,
       status: _status,
@@ -581,6 +604,19 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
               .clamp(0, _price)
               .toDouble();
 
+    return DiscardGuard(
+      isDirty: () => _formState() != _initialState,
+      child: _buildDialog(context, services, workers, e, balance),
+    );
+  }
+
+  Widget _buildDialog(
+    BuildContext context,
+    List<ServiceModel> services,
+    List<WorkerModel> workers,
+    AppointmentModel? e,
+    double balance,
+  ) {
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
@@ -643,7 +679,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                   IconButton(
                     icon: const Icon(Icons.close, size: 20),
                     color: _textVariant,
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ],
               ),
@@ -936,7 +972,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               _moneyBox(
                                 'Abonado a la fecha',
                                 Text(
-                                  money.format(paid),
+                                  money.format((e?.amountPaid ?? 0)),
                                   style: _sans(
                                     16,
                                     color: const Color(0xFF55603C),
@@ -1103,7 +1139,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                     'Cancelar',
                     _high,
                     _text,
-                    () => Navigator.of(context).pop(),
+                    () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: 10),
                   _button('Guardar cita', _primary, Colors.white, _save),
@@ -1191,7 +1227,7 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
       fail(
         _options.isEmpty
             ? 'Ninguna especialista activa está autorizada para "${s.name}". Autorízala en Especialistas.'
-            : 'Selecciona el servicio y el especialista.',
+            : 'Selecciona el servicio y la especialista.',
       );
       return;
     }
@@ -1220,6 +1256,8 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
         totalAmount: s.price,
         workerName: worker.name,
         workerAvatar: worker.avatarUrl,
+        workerId: worker.id,
+        serviceId: s.id,
         date: DateTime(_date.year, _date.month, _date.day),
         time: _timeText,
         // Sin pago registrado queda Pendiente (regla del diseño).

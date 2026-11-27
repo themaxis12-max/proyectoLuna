@@ -1389,7 +1389,7 @@ class _UpcomingCardState extends State<_UpcomingCard> {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Terapeuta ${_shortName(apt.workerName)}',
+                    'Especialista ${_shortName(apt.workerName)}',
                     style: _sans(8, color: _P.text, weight: FontWeight.w500),
                     overflow: TextOverflow.ellipsis,
                   ),

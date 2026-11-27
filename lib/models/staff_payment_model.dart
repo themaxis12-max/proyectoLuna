@@ -18,4 +18,14 @@ class StaffPaymentModel {
     required this.date,
     this.status = 'Pagado',
   });
+
+  StaffPaymentModel copyWith({String? workerName}) => StaffPaymentModel(
+    id: id,
+    workerName: workerName ?? this.workerName,
+    concept: concept,
+    method: method,
+    amount: amount,
+    date: date,
+    status: status,
+  );
 }

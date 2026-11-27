@@ -143,7 +143,7 @@ void main() {
       const worker = UserModel.specialistMartin;
       expect(worker.isAdmin, isFalse);
       expect(worker.isSpecialist, isTrue);
-      expect(worker.roleDisplayName, 'Especialista / Terapeuta');
+      expect(worker.roleDisplayName, 'Especialista');
     });
 
     testWidgets('StatusBadge renderiza etiquetas con estilo correcto', (
@@ -169,6 +169,7 @@ void main() {
                 client: SupabaseClient(
                   'https://example.supabase.co',
                   'test-publishable-key',
+                  authOptions: const AuthClientOptions(autoRefreshToken: false),
                 ),
               ),
             ),

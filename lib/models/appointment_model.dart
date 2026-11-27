@@ -27,6 +27,13 @@ class AppointmentModel {
   /// entonces la cita enlaza con la clienta por nombre).
   final String? clientId;
 
+  /// Ids de la especialista y del servicio en la base (null en datos de
+  /// demostración). Distinguen a dos con el mismo nombre; si no coinciden
+  /// con el nombre actual (se cambió la especialista o el servicio sin
+  /// actualizar el id), manda el nombre.
+  final String? workerId;
+  final String? serviceId;
+
   const AppointmentModel({
     required this.id,
     required this.clientName,
@@ -50,6 +57,8 @@ class AppointmentModel {
     this.startedAt,
     this.finishedAt,
     this.clientId,
+    this.workerId,
+    this.serviceId,
   });
 
   /// Anticipo sugerido (30 % del total, redondeado al peso). Única fuente
@@ -93,6 +102,8 @@ class AppointmentModel {
     String? startedAt,
     String? finishedAt,
     String? clientId,
+    String? workerId,
+    String? serviceId,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -117,6 +128,8 @@ class AppointmentModel {
       startedAt: startedAt ?? this.startedAt,
       finishedAt: finishedAt ?? this.finishedAt,
       clientId: clientId ?? this.clientId,
+      workerId: workerId ?? this.workerId,
+      serviceId: serviceId ?? this.serviceId,
     );
   }
 }

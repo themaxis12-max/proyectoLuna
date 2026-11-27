@@ -401,7 +401,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                     controller: noteCtrl,
                     style: _sans(13, color: _P.text),
                     decoration: _input(
-                      'Ej. Cita reasignada de mutuo acuerdo con la terapeuta',
+                      'Ej. Cita reasignada de mutuo acuerdo con la especialista',
                       fill: _P.card,
                     ),
                   ),
@@ -431,16 +431,17 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                             ? null
                             : () {
                                 final note = noteCtrl.text.trim();
-                                spa.approveScheduleRequest(
+                                final rejected = spa.approveScheduleRequest(
                                   req.id,
                                   reassignedWorkerName: chosen,
                                   adminResponse: note.isEmpty
-                                      ? 'Autorizado por Dirección. Cobertura de turno cubierta por Especialista $chosen.'
+                                      ? 'Autorizado por Dirección. Turno cubierto por la especialista $chosen.'
                                       : note,
                                 );
                                 Navigator.of(ctx).pop();
                                 _snack(
-                                  'Solicitud aprobada y citas reasignadas a $chosen.',
+                                  rejected ??
+                                      'Solicitud aprobada y citas reasignadas a $chosen.',
                                 );
                               },
                       ),
@@ -484,7 +485,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Nota de respuesta administrativa para el trabajador:',
+                  'Nota de respuesta para la especialista:',
                   style: _caption(weight: FontWeight.w500),
                 ),
                 const SizedBox(height: 4),
@@ -516,7 +517,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                       onTap: () {
                         final note = ctrl.text.trim();
                         if (note.isEmpty) {
-                          _snack('Escribe la nota de respuesta para el trabajador.');
+                          _snack('Escribe la nota de respuesta para la especialista.');
                           return;
                         }
                         spa.rejectScheduleRequest(req.id, adminResponse: note);
@@ -692,7 +693,7 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
 
   Widget _table(SpaDataService spa, List<ScheduleRequestModel> rows) {
     const cols = [
-      ('Trabajador', 5),
+      ('Especialista', 5),
       ('Período', 5),
       ('Motivo', 4),
       ('Conflicto con citas', 5),
@@ -842,11 +843,11 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
               icon: Icons.check,
               label: 'Aprobar',
               onTap: () {
-                spa.approveScheduleRequest(
+                final rejected = spa.approveScheduleRequest(
                   r.id,
                   adminResponse: 'Autorizado por Dirección.',
                 );
-                _snack('Solicitud aprobada sin conflictos.');
+                _snack(rejected ?? 'Solicitud aprobada sin conflictos.');
               },
             ),
         ],

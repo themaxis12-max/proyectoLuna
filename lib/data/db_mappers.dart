@@ -8,6 +8,7 @@
 import '../core/utils/format.dart';
 import '../core/utils/spa_clock.dart';
 import '../models/appointment_model.dart';
+import '../models/appointment_status.dart';
 import '../models/client_model.dart';
 import '../models/payment_model.dart';
 import '../models/promotion_model.dart';
@@ -23,11 +24,11 @@ typedef Row = Map<String, dynamic>;
 // ---------------------------------------------------------------------------
 
 const _statusToDb = {
-  'Pendiente': 'pendiente',
-  'Confirmada': 'confirmada',
-  'En curso': 'en_proceso',
-  'Finalizada': 'finalizada',
-  'Cancelada': 'cancelada',
+  AppointmentStatus.pending: 'pendiente',
+  AppointmentStatus.confirmed: 'confirmada',
+  AppointmentStatus.inProgress: 'en_proceso',
+  AppointmentStatus.finished: 'finalizada',
+  AppointmentStatus.cancelled: 'cancelada',
 };
 
 /// Estado de cita de la app → valor de `citas.estado`.
@@ -38,11 +39,11 @@ String appointmentStatusToDb(String status) =>
 /// Valor de `citas.estado` → estado de la app. "No asistió" se muestra como
 /// cancelada (la app no tiene ese estado aparte).
 String appointmentStatusFromDb(String estado) => switch (estado) {
-  'pendiente' => 'Pendiente',
-  'confirmada' => 'Confirmada',
-  'en_proceso' => 'En curso',
-  'finalizada' => 'Finalizada',
-  _ => 'Cancelada',
+  'pendiente' => AppointmentStatus.pending,
+  'confirmada' => AppointmentStatus.confirmed,
+  'en_proceso' => AppointmentStatus.inProgress,
+  'finalizada' => AppointmentStatus.finished,
+  _ => AppointmentStatus.cancelled,
 };
 
 /// Método de cobro de la app (texto libre del formulario) → `pagos.metodo`.
@@ -328,6 +329,29 @@ Row workerToRow(WorkerModel w) => {
   'perfil_id': w.profileId,
 };
 
+/// Parámetros de `guardar_trabajador`: ficha, jornada (una para los 7 días;
+/// null si no se entiende) y servicios, en una sola llamada.
+Row workerParams(
+  WorkerModel w, {
+  required List<String> serviceIds,
+  required bool linkChanged,
+}) {
+  final range = parseTimeRange(w.workingHours);
+  return {
+    'p_id': w.id,
+    'p_nombre': w.name.trim(),
+    'p_telefono': emptyToNull(w.phone),
+    'p_email': emptyToNull(w.email),
+    'p_puesto': emptyToNull(w.roleName),
+    'p_activo': w.isActive,
+    'p_perfil_id': w.profileId,
+    'p_cambiar_perfil': linkChanged,
+    'p_hora_inicio': range == null ? null : '${formatHm(range.$1)}:00',
+    'p_hora_fin': range == null ? null : '${formatHm(range.$2)}:00',
+    'p_servicios': serviceIds,
+  };
+}
+
 /// Fila de `pagos` → modelo. [coversTotal] decide si una liquidación se
 /// muestra como "Pago Completo".
 PaymentModel paymentFromRow(Row p, {bool coversTotal = false}) => PaymentModel(
@@ -381,6 +405,8 @@ AppointmentModel appointmentFromRow(Row r) {
     durationMinutes: duration,
     totalAmount: total,
     workerName: _text(_one(first?['trabajadores'])?['nombre']),
+    workerId: first?['trabajador_id'] as String?,
+    serviceId: first?['servicio_id'] as String?,
     workerAvatar: '',
     date: dayOf(start),
     time: hmOfDate(start),
@@ -464,6 +490,13 @@ Row promotionToRow(PromotionModel p) => {
   'vigente_hasta': _date(p.endDate),
   'estado': promotionStatusToDb(p.status),
   'condiciones': emptyToNull(p.conditions),
+};
+
+/// Parámetros de `guardar_promocion`: la fila de [promotionToRow] con
+/// prefijo `p_`, más sus servicios.
+Row promotionParams(PromotionModel p, {required List<String> serviceIds}) => {
+  for (final e in promotionToRow(p).entries) 'p_${e.key}': e.value,
+  'p_servicios': serviceIds,
 };
 
 /// Fila de `pagos_personal` con `trabajadores(nombre)`.

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/secure_session_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/spa_clock.dart';
 import 'data/supabase_spa_repository.dart';
 import 'widgets/design_scale.dart';
+import 'widgets/inactivity_logout.dart';
 import 'screens/admin/admin_shell.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/worker/worker_shell.dart';
@@ -25,6 +27,10 @@ void main() async {
     anonKey: const String.fromEnvironment(
       'SUPABASE_PUBLISHABLE_KEY',
       defaultValue: 'sb_publishable_SKaJU9Z9eMisxvUN1eMCig_Zqu1ET-8',
+    ),
+    // La sesión se guarda cifrada, no en texto plano.
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SecureSessionStorage(),
     ),
   );
   runApp(const LunaSpaApp());
@@ -81,15 +87,24 @@ class AuthGate extends StatelessWidget {
 
     final spa = context.watch<SpaDataService>();
     final empty = spa.clients.isEmpty && spa.appointments.isEmpty;
-    if (spa.isConnected && spa.isLoading && empty) {
+    // Hasta la primera carga se muestra el indicador: si no, por un momento
+    // se verían las listas vacías ("No hay citas") y parecería que se borró
+    // la agenda. Incluye el instante antes de enlazar la sesión.
+    final firstLoad =
+        (spa.isLoading || !spa.isConnected) &&
+        spa.lastRefresh == null &&
+        spa.loadError == null;
+    if (firstLoad && empty) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (spa.loadError != null && empty) {
       return _LoadErrorScreen(message: spa.loadError!, onRetry: spa.load);
     }
 
-    return SyncErrorListener(
-      child: auth.isAdmin ? const AdminShell() : const WorkerShell(),
+    return InactivityLogout(
+      child: SyncErrorListener(
+        child: auth.isAdmin ? const AdminShell() : const WorkerShell(),
+      ),
     );
   }
 }

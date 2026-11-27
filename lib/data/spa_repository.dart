@@ -7,6 +7,16 @@ import '../models/service_model.dart';
 import '../models/staff_payment_model.dart';
 import '../models/worker_model.dart';
 
+/// Aviso de un cambio en la base: la tabla y, cuando se sabe, la cita a la
+/// que pertenece (cambios en citas, sus servicios o sus pagos). Con la cita
+/// basta recargar esa; sin ella se recarga todo.
+class SpaChange {
+  const SpaChange(this.table, {this.appointmentId});
+
+  final String table;
+  final String? appointmentId;
+}
+
 /// Todo lo que la cuenta con sesión puede ver. RLS decide el alcance: la
 /// administración recibe la operación completa y una especialista solo sus
 /// citas, clientas, solicitudes y pagos.
@@ -110,16 +120,24 @@ abstract class SpaRepository {
 
   /// Llama a [onChange] cada vez que se guarda algo en la base (desde esta u
   /// otra computadora). Devuelve la función para dejar de escuchar.
-  void Function() listenForChanges(void Function() onChange);
+  void Function() listenForChanges(void Function(SpaChange change) onChange);
+
+  /// Trae de nuevo solo las citas [ids]. Las que no vuelven se borraron o
+  /// ya no son visibles para la cuenta.
+  Future<List<AppointmentModel>> loadAppointments(List<String> ids);
 
   Future<void> saveClient(ClientModel client);
 
   Future<void> saveService(ServiceModel service);
 
-  /// Guarda la ficha, la jornada y los servicios habilitados (por id).
+  /// Guarda la ficha, la jornada y los servicios habilitados (por id), todo
+  /// junto. La cuenta vinculada solo se escribe con [linkChanged]: así una
+  /// copia vieja de la ficha no desvincula una cuenta creada en otra
+  /// computadora.
   Future<void> saveWorker(
     WorkerModel worker, {
     required List<String> serviceIds,
+    bool linkChanged = false,
   });
 
   /// Crea la cita si no existe o la actualiza completa (horario, servicio,

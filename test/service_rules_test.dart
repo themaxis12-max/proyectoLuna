@@ -98,6 +98,7 @@ AppointmentModel _find(SpaDataService spa, String id) =>
     spa.appointments.firstWhere((a) => a.id == id);
 
 void main() {
+  substituteTests();
   group('Cambio de estado (changeStatus)', () {
     test('El anticipo del 30 % es solo sugerido: confirma sin pago', () {
       final spa = _spa(appointments: [_apt('a1', paid: 0)]);
@@ -591,6 +592,45 @@ void main() {
       expect(_worker('w1', 'X').isActive, isTrue);
       expect(_worker('w1', 'X').copyWith(status: 'Activa').isActive, isTrue);
       expect(_worker('w1', 'X').copyWith(status: 'En pausa').isActive, isFalse);
+    });
+  });
+}
+
+void substituteTests() {
+  group('Aprobar permiso con sustituta', () {
+    test('si la sustituta está ocupada no se aprueba ni se mueve nada', () {
+      final req = _leave('r1', slot: '09:00 - 13:00');
+      final spa = _spa(
+        appointments: [
+          _apt('afectada', time: '10:00'),
+          _apt('de-bea', worker: 'Bea', time: '10:30', cabin: 'Cabina 2'),
+        ],
+        requests: [req],
+      );
+      final reason = spa.approveScheduleRequest(
+        'r1',
+        reassignedWorkerName: 'Bea',
+      );
+      expect(reason, contains('no está libre'));
+      expect(_find(spa, 'afectada').workerName, 'Ana');
+      expect(spa.scheduleRequests.single.status, 'Pendiente');
+    });
+
+    test('una sustituta que no existe no aprueba la solicitud', () {
+      final spa = _spa(
+        appointments: [_apt('afectada')],
+        requests: [_leave('r1')],
+      );
+      expect(
+        spa.approveScheduleRequest('r1', reassignedWorkerName: 'Nadie'),
+        contains('No se encontró'),
+      );
+      expect(spa.scheduleRequests.single.status, 'Pendiente');
+    });
+
+    test('una solicitud ya resuelta no se vuelve a aprobar', () {
+      final spa = _spa(requests: [_leave('r1', status: 'Rechazada')]);
+      expect(spa.approveScheduleRequest('r1'), isNotNull);
     });
   });
 }

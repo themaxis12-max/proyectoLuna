@@ -9,6 +9,7 @@ import '../../models/promotion_model.dart';
 import '../../models/service_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
+import '../../widgets/discard_guard.dart';
 
 /// Paleta del diseño Stitch aprobado ("Servicios - Catálogo y Promociones").
 abstract final class _P {
@@ -134,7 +135,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   Widget _field(String label, Widget child, {String? hint}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [_label(label, hint: hint), child],
+    children: [
+      _label(label, hint: hint),
+      child,
+    ],
   );
 
   Widget _select(
@@ -215,25 +219,31 @@ class _ServicesScreenState extends State<ServicesScreen> {
     ),
   );
 
-  Widget _checkRow(String text, bool value, VoidCallback onTap, {String? trailing}) =>
-      InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            children: [
-              Icon(
-                value ? Icons.check_box : Icons.check_box_outline_blank,
-                size: 18,
-                color: value ? _P.primary : _P.textVariant,
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(text, style: _sans(13, color: _P.text))),
-              if (trailing != null) Text(trailing, style: _caption()),
-            ],
+  Widget _checkRow(
+    String text,
+    bool value,
+    VoidCallback onTap, {
+    String? trailing,
+  }) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(
+            value ? Icons.check_box : Icons.check_box_outline_blank,
+            size: 18,
+            color: value ? _P.primary : _P.textVariant,
           ),
-        ),
-      );
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: _sans(13, color: _P.text)),
+          ),
+          if (trailing != null) Text(trailing, style: _caption()),
+        ],
+      ),
+    ),
+  );
 
   Widget _chips(
     List<(String, String)> items,
@@ -310,6 +320,16 @@ class _ServicesScreenState extends State<ServicesScreen> {
     };
     String? error;
 
+    // Al cerrar con cambios sin guardar se pregunta antes de descartarlos.
+    String formState() => [
+      for (final c in [name, duration, price, newCategory, description]) c.text,
+      category,
+      active,
+      (authorized.toList()..sort()).join(","),
+    ].join("|");
+    final initialState = formState();
+    bool dirty() => formState() != initialState;
+
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -322,303 +342,312 @@ class _ServicesScreenState extends State<ServicesScreen> {
         ),
         child: child,
       ),
-      pageBuilder: (ctx, _, _) => Align(
-        alignment: Alignment.centerRight,
-        child: Material(
-          color: _P.lowest,
-          elevation: 16,
-          child: SizedBox(
-            width: 448,
-            height: double.infinity,
-            child: StatefulBuilder(
-              builder: (ctx, setModal) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: _P.line)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.edit_note, size: 24, color: _P.primary),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            editing == null ? 'Nuevo Servicio' : 'Editar Servicio',
-                            style: _serif(18),
+      pageBuilder: (ctx, _, _) => DiscardGuard(
+        isDirty: dirty,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: _P.lowest,
+            elevation: 16,
+            child: SizedBox(
+              width: 448,
+              height: double.infinity,
+              child: StatefulBuilder(
+                builder: (ctx, setModal) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+                      decoration: const BoxDecoration(
+                        border: Border(bottom: BorderSide(color: _P.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.edit_note,
+                            size: 24,
+                            color: _P.primary,
                           ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          color: _P.textVariant,
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(20),
-                      children: [
-                        if (error != null) _errorBanner(error!),
-                        _field(
-                          'Nombre del Servicio *',
-                          TextField(
-                            controller: name,
-                            style: _sans(13, color: _P.text),
-                            decoration: _deco('Nombre del tratamiento'),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              editing == null
+                                  ? 'Nuevo Servicio'
+                                  : 'Editar Servicio',
+                              style: _serif(18),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        _field(
-                          'Categoría *',
-                          _select(
-                            category,
-                            [...categories, _newCategory],
-                            (v) => setModal(() => category = v),
-                          ),
-                        ),
-                        if (category == _newCategory) ...[
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: newCategory,
-                            autofocus: true,
-                            style: _sans(13, color: _P.text),
-                            decoration: _deco('Nombre de la nueva categoría'),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            color: _P.textVariant,
+                            onPressed: () => Navigator.of(ctx).maybePop(),
                           ),
                         ],
-                        const SizedBox(height: 14),
-                        _field(
-                          'Descripción',
-                          TextField(
-                            controller: description,
-                            minLines: 2,
-                            maxLines: 4,
-                            style: _sans(13, color: _P.text),
-                            decoration: _deco(
-                              'Qué incluye el tratamiento (opcional)',
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          if (error != null) _errorBanner(error!),
+                          _field(
+                            'Nombre del Servicio *',
+                            TextField(
+                              controller: name,
+                              style: _sans(13, color: _P.text),
+                              decoration: _deco('Nombre del tratamiento'),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _field(
-                                'Duración (min) *',
-                                TextField(
-                                  controller: duration,
-                                  keyboardType: TextInputType.number,
-                                  style: _sans(13, color: _P.text),
-                                  decoration: _deco('60'),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _field(
-                                'Precio (\$) *',
-                                TextField(
-                                  controller: price,
-                                  keyboardType: TextInputType.number,
-                                  style: _sans(13, color: _P.text),
-                                  decoration: _deco('Ej. 1250.00'),
-                                ),
-                              ),
+                          const SizedBox(height: 14),
+                          _field(
+                            'Categoría *',
+                            _select(category, [
+                              ...categories,
+                              _newCategory,
+                            ], (v) => setModal(() => category = v)),
+                          ),
+                          if (category == _newCategory) ...[
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: newCategory,
+                              autofocus: true,
+                              style: _sans(13, color: _P.text),
+                              decoration: _deco('Nombre de la nueva categoría'),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 14),
-                        // Opcional: así se puede armar el catálogo antes de
-                        // registrar especialistas (cada ficha de especialista
-                        // también permite autorizarle servicios).
-                        _label('Especialistas autorizados', hint: '(opcional)'),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                          const SizedBox(height: 14),
+                          _field(
+                            'Descripción',
+                            TextField(
+                              controller: description,
+                              minLines: 2,
+                              maxLines: 4,
+                              style: _sans(13, color: _P.text),
+                              decoration: _deco(
+                                'Qué incluye el tratamiento (opcional)',
+                              ),
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            color: _P.low.withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: _P.line),
-                          ),
-                          child: Column(
-                            children: [
-                              if (spa.workers.isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Text(
-                                    'Aún no hay especialistas registrados. '
-                                    'Podrás autorizarlos desde Especialistas.',
-                                    style: _caption(),
-                                  ),
-                                ),
-                              for (final w in spa.workers)
-                                _checkRow(
-                                  w.name,
-                                  authorized.contains(w.id),
-                                  () => setModal(
-                                    () => authorized.contains(w.id)
-                                        ? authorized.remove(w.id)
-                                        : authorized.add(w.id),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: _P.line),
-                          ),
-                          child: Row(
+                          const SizedBox(height: 14),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Estado del servicio',
-                                      style: _sans(
-                                        12,
-                                        color: _P.text,
-                                        weight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    Text(
-                                      active
-                                          ? 'Disponible para agendamiento'
-                                          : 'Oculto del agendamiento',
-                                      style: _caption(),
-                                    ),
-                                  ],
+                                child: _field(
+                                  'Duración (min) *',
+                                  TextField(
+                                    controller: duration,
+                                    keyboardType: TextInputType.number,
+                                    style: _sans(13, color: _P.text),
+                                    decoration: _deco('60'),
+                                  ),
                                 ),
                               ),
-                              Switch(
-                                value: active,
-                                activeTrackColor: _P.primary,
-                                onChanged: (v) => setModal(() => active = v),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _field(
+                                  'Precio (\$) *',
+                                  TextField(
+                                    controller: price,
+                                    keyboardType: TextInputType.number,
+                                    style: _sans(13, color: _P.text),
+                                    decoration: _deco('Ej. 1250.00'),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 14),
+                          // Opcional: así se puede armar el catálogo antes de
+                          // registrar especialistas (cada ficha de especialista
+                          // también permite autorizarle servicios).
+                          _label(
+                            'Especialistas autorizados',
+                            hint: '(opcional)',
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _P.low.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: _P.line),
+                            ),
+                            child: Column(
+                              children: [
+                                if (spa.workers.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    child: Text(
+                                      'Aún no hay especialistas registrados. '
+                                      'Podrás autorizarlos desde Especialistas.',
+                                      style: _caption(),
+                                    ),
+                                  ),
+                                for (final w in spa.workers)
+                                  _checkRow(
+                                    w.name,
+                                    authorized.contains(w.id),
+                                    () => setModal(
+                                      () => authorized.contains(w.id)
+                                          ? authorized.remove(w.id)
+                                          : authorized.add(w.id),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: _P.line),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Estado del servicio',
+                                        style: _sans(
+                                          12,
+                                          color: _P.text,
+                                          weight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        active
+                                            ? 'Disponible para agendamiento'
+                                            : 'Oculto del agendamiento',
+                                        style: _caption(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Switch(
+                                  value: active,
+                                  activeTrackColor: _P.primary,
+                                  onChanged: (v) => setModal(() => active = v),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: const BoxDecoration(
-                      border: Border(top: BorderSide(color: _P.line)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        _button(
-                          'Cancelar',
-                          () => Navigator.of(ctx).pop(),
-                          primary: false,
-                        ),
-                        const SizedBox(width: 8),
-                        _button('Guardar servicio', () {
-                          final n = name.text.trim();
-                          final d = int.tryParse(duration.text.trim()) ?? 0;
-                          final p = parseMoney(price.text);
-                          if (n.isEmpty || d <= 0 || p <= 0) {
-                            setModal(
-                              () => error =
-                                  'Por favor completa todos los campos requeridos.',
-                            );
-                            return;
-                          }
-                          var finalCategory = category;
-                          if (category == _newCategory) {
-                            final typed = newCategory.text.trim();
-                            if (typed.isEmpty) {
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: const BoxDecoration(
+                        border: Border(top: BorderSide(color: _P.line)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          _button(
+                            'Cancelar',
+                            () => Navigator.of(ctx).maybePop(),
+                            primary: false,
+                          ),
+                          const SizedBox(width: 8),
+                          _button('Guardar servicio', () {
+                            final n = name.text.trim();
+                            final d = int.tryParse(duration.text.trim()) ?? 0;
+                            final p = parseMoney(price.text);
+                            if (n.isEmpty || d <= 0 || p <= 0) {
                               setModal(
                                 () => error =
-                                    'Escribe el nombre de la nueva categoría.',
+                                    'Por favor completa todos los campos requeridos.',
                               );
                               return;
                             }
-                            // Si ya existía (con otras mayúsculas o tildes)
-                            // se usa la existente para no duplicarla.
-                            finalCategory =
-                                categories
-                                    .where(
-                                      (c) =>
-                                          normalize(c) == normalize(typed),
-                                    )
-                                    .firstOrNull ??
-                                typed;
-                          }
-                          // Citas, promociones y especialistas enlazan los
-                          // servicios por nombre: no puede repetirse.
-                          if (spa.services.any(
-                            (s) =>
-                                s.id != editing?.id &&
-                                normalize(s.name.trim()) == normalize(n),
-                          )) {
-                            setModal(
-                              () => error =
-                                  'Ya existe un servicio llamado "$n". Usa otro nombre.',
-                            );
-                            return;
-                          }
-                          final saved = ServiceModel(
-                            id:
-                                editing?.id ??
-                                newId(),
-                            name: n,
-                            category: finalCategory,
-                            description: description.text.trim(),
-                            durationMinutes: d,
-                            price: p,
-                            isActive: active,
-                            isPromotion: editing?.isPromotion ?? false,
-                            originalPrice: editing?.originalPrice,
-                            discountPercentage: editing?.discountPercentage,
-                          );
-                          if (editing == null) {
-                            spa.addService(saved);
-                          } else {
-                            spa.updateService(saved);
-                          }
-                          // La autorización vive en la ficha de cada
-                          // especialista (sus servicios autorizados).
-                          for (final w in spa.workers) {
-                            final list = w.specialties
-                                .where((s) => s != n && s != editing?.name)
-                                .toList();
-                            if (authorized.contains(w.id)) list.add(n);
-                            final changed =
-                                list.length != w.specialties.length ||
-                                !list.every(w.specialties.contains);
-                            if (changed) {
-                              spa.updateWorker(w.copyWith(specialties: list));
+                            var finalCategory = category;
+                            if (category == _newCategory) {
+                              final typed = newCategory.text.trim();
+                              if (typed.isEmpty) {
+                                setModal(
+                                  () => error =
+                                      'Escribe el nombre de la nueva categoría.',
+                                );
+                                return;
+                              }
+                              // Si ya existía (con otras mayúsculas o tildes)
+                              // se usa la existente para no duplicarla.
+                              finalCategory =
+                                  categories
+                                      .where(
+                                        (c) => normalize(c) == normalize(typed),
+                                      )
+                                      .firstOrNull ??
+                                  typed;
                             }
-                          }
-                          Navigator.of(ctx).pop();
-                          _toast(
-                            'Servicio guardado exitosamente',
-                            authorized.isEmpty
-                                ? 'Aún no se puede agendar: autoriza al menos una especialista para este servicio.'
-                                : 'Los cambios se sincronizaron con éxito en la agenda y catálogo.',
-                          );
-                        }),
-                      ],
+                            // Citas, promociones y especialistas enlazan los
+                            // servicios por nombre: no puede repetirse.
+                            if (spa.services.any(
+                              (s) =>
+                                  s.id != editing?.id &&
+                                  normalize(s.name.trim()) == normalize(n),
+                            )) {
+                              setModal(
+                                () => error =
+                                    'Ya existe un servicio llamado "$n". Usa otro nombre.',
+                              );
+                              return;
+                            }
+                            final saved = ServiceModel(
+                              id: editing?.id ?? newId(),
+                              name: n,
+                              category: finalCategory,
+                              description: description.text.trim(),
+                              durationMinutes: d,
+                              price: p,
+                              isActive: active,
+                              isPromotion: editing?.isPromotion ?? false,
+                              originalPrice: editing?.originalPrice,
+                              discountPercentage: editing?.discountPercentage,
+                            );
+                            if (editing == null) {
+                              spa.addService(saved);
+                            } else {
+                              spa.updateService(saved);
+                            }
+                            // La autorización vive en la ficha de cada
+                            // especialista (sus servicios autorizados).
+                            for (final w in spa.workers) {
+                              final list = w.specialties
+                                  .where((s) => s != n && s != editing?.name)
+                                  .toList();
+                              if (authorized.contains(w.id)) list.add(n);
+                              final changed =
+                                  list.length != w.specialties.length ||
+                                  !list.every(w.specialties.contains);
+                              if (changed) {
+                                spa.updateWorker(w.copyWith(specialties: list));
+                              }
+                            }
+                            Navigator.of(ctx).pop();
+                            _toast(
+                              'Servicio guardado exitosamente',
+                              authorized.isEmpty
+                                  ? 'Aún no se puede agendar: autoriza al menos una especialista para este servicio.'
+                                  : 'Los cambios se sincronizaron con éxito en la agenda y catálogo.',
+                            );
+                          }),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -681,7 +710,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
         firstDate: DateTime(now.year - 1),
         lastDate: DateTime(now.year + 3),
       );
-      if (picked != null) setModal(() => isStart ? start = picked : end = picked);
+      if (picked != null) {
+        setModal(() => isStart ? start = picked : end = picked);
+      }
     }
 
     Widget dateBox(DateTime d, VoidCallback onTap) => InkWell(
@@ -845,7 +876,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
                               children: [
                                 for (final s in catalog)
                                   _checkRow(
-                                    s.isActive ? s.name : '${s.name} (inactivo)',
+                                    s.isActive
+                                        ? s.name
+                                        : '${s.name} (inactivo)',
                                     selected.contains(s.name),
                                     () => setModal(
                                       () => selected.contains(s.name)
@@ -889,7 +922,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
                               children: [
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Precio Normal Catálogo',
@@ -918,10 +952,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                     children: [
                                       _label('Tipo Descuento'),
                                       _select(
-                                        percentMode ? 'Porcentaje %' : 'Monto \$',
+                                        percentMode
+                                            ? 'Porcentaje %'
+                                            : 'Monto \$',
                                         const ['Monto \$', 'Porcentaje %'],
                                         (v) => setModal(
-                                          () => percentMode = v == 'Porcentaje %',
+                                          () =>
+                                              percentMode = v == 'Porcentaje %',
                                         ),
                                       ),
                                       const SizedBox(height: 6),
@@ -938,7 +975,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Precio Promocional Final',
@@ -1053,9 +1091,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           }
                           spa.savePromotion(
                             PromotionModel(
-                              id:
-                                  editing?.id ??
-                                  newId(),
+                              id: editing?.id ?? newId(),
                               name: title,
                               description: desc.text.trim(),
                               type: type,
@@ -1147,43 +1183,46 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   Widget build(BuildContext context) {
     final spa = context.watch<SpaDataService>();
-    final activePromos = spa.promotions.where((p) => p.status == 'Activa').length;
+    final activePromos = spa.promotions
+        .where((p) => p.status == 'Activa')
+        .length;
 
-    Widget tab(String label, IconData icon, bool selected, VoidCallback onTap, {Widget? badge}) =>
-        InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? _P.primary : Colors.transparent,
-                  width: 2,
-                ),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? _P.primary : _P.textVariant,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: _sans(
-                    15,
-                    color: selected ? _P.primary : _P.text,
-                    weight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-                if (badge != null) ...[const SizedBox(width: 8), badge],
-              ],
+    Widget tab(
+      String label,
+      IconData icon,
+      bool selected,
+      VoidCallback onTap, {
+      Widget? badge,
+    }) => InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? _P.primary : Colors.transparent,
+              width: 2,
             ),
           ),
-        );
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: selected ? _P.primary : _P.textVariant),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: _sans(
+                15,
+                color: selected ? _P.primary : _P.text,
+                weight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+            if (badge != null) ...[const SizedBox(width: 8), badge],
+          ],
+        ),
+      ),
+    );
 
     return Container(
       color: _P.bg,
@@ -1230,7 +1269,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (_promosTab) ..._promosSection(spa) else ..._servicesSection(spa),
+                if (_promosTab)
+                  ..._promosSection(spa)
+                else
+                  ..._servicesSection(spa),
               ],
             ),
           ),
@@ -1239,52 +1281,55 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  Widget _tableShell(List<(String, int)> cols, List<Widget> rows, String empty) =>
-      Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: _P.lowest,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _P.line),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: _P.low.withValues(alpha: 0.6),
-                border: const Border(bottom: BorderSide(color: _P.line)),
-              ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < cols.length; i++)
-                    Expanded(
-                      flex: cols[i].$2,
-                      child: Text(
-                        cols[i].$1.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: i == cols.length - 1
-                            ? TextAlign.right
-                            : TextAlign.left,
-                        style: _sans(11, weight: FontWeight.w600, spacing: 0.6),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (rows.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(28),
-                child: Text(empty, style: _sans(13)),
-              ),
-            for (var r = 0; r < rows.length; r++) ...[
-              if (r > 0) const Divider(height: 1, color: _P.line),
-              rows[r],
+  Widget _tableShell(
+    List<(String, int)> cols,
+    List<Widget> rows,
+    String empty,
+  ) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: _P.lowest,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: _P.line),
+    ),
+    child: Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: _P.low.withValues(alpha: 0.6),
+            border: const Border(bottom: BorderSide(color: _P.line)),
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < cols.length; i++)
+                Expanded(
+                  flex: cols[i].$2,
+                  child: Text(
+                    cols[i].$1.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: i == cols.length - 1
+                        ? TextAlign.right
+                        : TextAlign.left,
+                    style: _sans(11, weight: FontWeight.w600, spacing: 0.6),
+                  ),
+                ),
             ],
-          ],
+          ),
         ),
-      );
+        if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(28),
+            child: Text(empty, style: _sans(13)),
+          ),
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) const Divider(height: 1, color: _P.line),
+          rows[r],
+        ],
+      ],
+    ),
+  );
 
   Widget _iconAction(IconData icon, String tip, VoidCallback onTap) => Tooltip(
     message: tip,
@@ -1326,7 +1371,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
               children: [
                 Text('Catálogo de Servicios', style: _serif(18)),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: _P.high,
                     borderRadius: BorderRadius.circular(99),
@@ -1350,10 +1398,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                   (v) => setState(() => _search = v),
                 ),
                 _chips(
-                  [
-                    ('all', 'Todas'),
-                    for (final c in spa.categoryNames) (c, c),
-                  ],
+                  [('all', 'Todas'), for (final c in spa.categoryNames) (c, c)],
                   _category,
                   (v) => setState(() => _category = v),
                 ),
@@ -1411,7 +1456,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           s.category,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: _sans(11, color: _P.text, weight: FontWeight.w500),
+                          style: _sans(
+                            11,
+                            color: _P.text,
+                            weight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
@@ -1465,7 +1514,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   Widget _dotBadge(String text, Color bg, Color fg, Color dot) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(99),
+    ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1484,7 +1536,12 @@ class _ServicesScreenState extends State<ServicesScreen> {
   );
 
   Widget _promoStatusBadge(String status) => switch (status) {
-    'Activa' => _dotBadge(status, _P.tertiaryFixed, _P.onTertiaryFixed, _P.tertiary),
+    'Activa' => _dotBadge(
+      status,
+      _P.tertiaryFixed,
+      _P.onTertiaryFixed,
+      _P.tertiary,
+    ),
     'Programada' => _dotBadge(
       status,
       _P.container,

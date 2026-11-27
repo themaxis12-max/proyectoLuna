@@ -70,7 +70,7 @@ class AppSidebar extends StatelessWidget {
             const _NavEntry(Icons.calendar_month_outlined, 'Agenda', 2),
             const _NavEntry(Icons.receipt_long_outlined, 'Citas', 1),
             const _NavEntry(Icons.people_outline, 'Clientes', 3),
-            const _NavEntry(Icons.badge_outlined, 'Trabajadores', 5),
+            const _NavEntry(Icons.badge_outlined, 'Especialistas', 5),
             const _NavEntry(Icons.spa_outlined, 'Servicios', 4),
             _NavEntry(
               Icons.schedule_outlined,

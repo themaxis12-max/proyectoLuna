@@ -7,24 +7,23 @@
 //
 // Entrada (JSON): { trabajador_id, email, password }
 // Resultado: { perfil_id } o { error } con un mensaje legible.
+//
+// La app es de escritorio: no necesita CORS, así que no se habilita. Los
+// errores internos se registran en el servidor y la app recibe un mensaje
+// general.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const GENERIC_ERROR = "No se pudo crear la cuenta. Intenta de nuevo en un momento.";
 
 function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...cors, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return respond(405, { error: "Método no permitido." });
 
   const db = createClient(
@@ -83,12 +82,17 @@ Deno.serve(async (req) => {
     user_metadata: { nombre: trabajador.nombre },
   });
   if (createError || !created?.user) {
-    const taken = /already|registered|exists/i.test(createError?.message ?? "");
-    return respond(taken ? 409 : 400, {
-      error: taken
-        ? "Ese correo ya tiene una cuenta. Usa otro correo."
-        : `No se pudo crear la cuenta: ${createError?.message ?? "error desconocido"}`,
-    });
+    const message = createError?.message ?? "";
+    if (/already|registered|exists/i.test(message)) {
+      return respond(409, { error: "Ese correo ya tiene una cuenta. Usa otro correo." });
+    }
+    if (/weak|pwned|known|characters/i.test(message)) {
+      return respond(400, {
+        error: "Esa contraseña es muy débil o aparece en filtraciones conocidas. Elige otra.",
+      });
+    }
+    console.error("crear-cuenta-trabajador: createUser", createError);
+    return respond(500, { error: GENERIC_ERROR });
   }
   const userId = created.user.id;
 
@@ -97,7 +101,8 @@ Deno.serve(async (req) => {
     .insert({ id: userId, nombre: trabajador.nombre, rol: "trabajador", activo: true });
   if (profileError) {
     await db.auth.admin.deleteUser(userId);
-    return respond(500, { error: `No se pudo crear el perfil: ${profileError.message}` });
+    console.error("crear-cuenta-trabajador: perfil", profileError);
+    return respond(500, { error: GENERIC_ERROR });
   }
 
   const { data: linked, error: linkError } = await db
@@ -109,10 +114,12 @@ Deno.serve(async (req) => {
   if (linkError || !linked?.length) {
     await db.from("perfiles").delete().eq("id", userId);
     await db.auth.admin.deleteUser(userId);
+    if (linkError) {
+      console.error("crear-cuenta-trabajador: vincular", linkError);
+      return respond(500, { error: GENERIC_ERROR });
+    }
     return respond(409, {
-      error: linkError
-        ? `No se pudo vincular la cuenta: ${linkError.message}`
-        : "Otra persona vinculó una cuenta a esta ficha al mismo tiempo.",
+      error: "Otra persona vinculó una cuenta a esta ficha al mismo tiempo.",
     });
   }
 

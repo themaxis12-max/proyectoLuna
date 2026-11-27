@@ -594,7 +594,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 selected.isEmpty
                     ? 'Especialista guardado. Autorízale servicios para que pueda recibir citas.'
                     : editing == null
-                    ? 'Especialista registrado con éxito'
+                    ? 'Especialista registrada con éxito'
                     : 'Especialista actualizado correctamente',
               );
             }),
@@ -1040,7 +1040,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                           ),
                         ),
                         _button(
-                          '+ Registrar trabajador',
+                          '+ Registrar especialista',
                           () => _openForm(spa),
                           icon: Icons.person_add_alt,
                         ),
@@ -1234,7 +1234,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                   },
                   itemBuilder: (_) => [
                     _menuItem('ver', Icons.visibility_outlined, 'Ver detalles'),
-                    _menuItem('editar', Icons.edit_outlined, 'Editar trabajador'),
+                    _menuItem('editar', Icons.edit_outlined, 'Editar especialista'),
                     _menuItem(
                       'servicios',
                       Icons.spa_outlined,

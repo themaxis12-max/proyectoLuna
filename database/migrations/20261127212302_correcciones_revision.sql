@@ -1,5 +1,5 @@
 -- Correcciones de la revisión completa (base de datos y seguridad).
--- Se aplica DESPUÉS de 20261118030000_estado_cita_y_edicion_sin_mover.sql.
+-- Se aplica DESPUÉS de 20261127212222_estado_cita_y_edicion_sin_mover.sql.
 -- No borra ni modifica datos.
 --
 -- 1. guardar_cita: una cita cerrada (finalizada, cancelada, no asistió)

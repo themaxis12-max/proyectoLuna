@@ -1,4 +1,4 @@
--- Se aplica DESPUÉS de 20261127180000_correcciones_revision.sql.
+-- Se aplica DESPUÉS de 20261127212302_correcciones_revision.sql.
 -- No borra ni modifica datos.
 --
 -- 1. guardar_trabajador y guardar_promocion: la ficha con su jornada y sus

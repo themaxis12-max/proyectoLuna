@@ -932,8 +932,9 @@ class SpaDataService extends ChangeNotifier {
     final index = _appointments.indexWhere((a) => a.id == id);
     if (index == -1) return null;
     final apt = _appointments[index];
-    if (apt.status != AppointmentStatus.inProgress || apt.balanceDue > 0)
+    if (apt.status != AppointmentStatus.inProgress || apt.balanceDue > 0) {
       return null;
+    }
     final time = nowHm();
     _replaceAppointment(
       apt.copyWith(status: AppointmentStatus.finished, finishedAt: time),
@@ -1524,8 +1525,9 @@ class SpaDataService extends ChangeNotifier {
       }
       for (final c in leaveConflicts(_scheduleRequests[index])) {
         if (c.status != AppointmentStatus.pending &&
-            c.status != AppointmentStatus.confirmed)
+            c.status != AppointmentStatus.confirmed) {
           continue;
+        }
         final busy =
             findScheduleConflict(
                   date: c.date,

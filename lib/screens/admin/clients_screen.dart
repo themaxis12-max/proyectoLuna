@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
@@ -39,7 +40,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,

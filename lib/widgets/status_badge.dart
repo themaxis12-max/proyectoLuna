@@ -69,7 +69,7 @@ class StatusBadge extends StatelessWidget {
       child: Text(
         label,
         style: GoogleFonts.plusJakartaSans(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: fg,
         ),

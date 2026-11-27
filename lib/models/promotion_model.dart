@@ -3,8 +3,9 @@ class PromotionModel {
   final String id;
   final String name;
   final String description;
-  final String
-  type; // 'Paquete de servicios' | 'Descuento %' | 'Descuento fijo' | 'Beneficio adicional'
+  /// 'Paquete de servicios' | 'Descuento %' | 'Descuento fijo' |
+  /// 'Beneficio adicional'.
+  final String type;
   final List<String> serviceNames;
   final double normalPrice; // suma de los servicios incluidos
   final double finalPrice; // precio promocional

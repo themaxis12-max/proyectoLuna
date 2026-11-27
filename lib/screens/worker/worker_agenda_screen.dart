@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -40,7 +41,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -887,7 +888,14 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
           children: [
             Icon(icon, size: 12, color: fg),
             const SizedBox(width: 4),
-            Text(text, style: _sans(11, color: fg, weight: FontWeight.w700)),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(11, color: fg, weight: FontWeight.w700),
+              ),
+            ),
           ],
         ),
       ),

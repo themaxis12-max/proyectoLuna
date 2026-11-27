@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,7 +20,8 @@ class _P {
   static const Color line = Color(0xFFE6EBF2);
   static const Color text = Color(0xFF1B2430);
   static const Color textSoft = Color(0xFF5B6472);
-  static const Color muted = Color(0xFFA3A8B3);
+  // 5.4:1 sobre blanco y 5:1 sobre el fondo (antes #A3A8B3, 2.4:1).
+  static const Color muted = Color(0xFF636B78);
   static const Color rose = AppColors.primary;
   static const Color pink = Color(0xFFFFDDE2);
   static const Color pinkSoft = Color(0xFFFFF5F6);
@@ -27,7 +29,8 @@ class _P {
   static const Color navBg = Color(0xFFE9EFF9);
   static const Color greenSoft = Color(0xFFE3F1DF);
   static const Color greenText = Color(0xFF2E6B2E);
-  static const Color amber = Color(0xFFC77700);
+  // "Pendiente": 5.7:1 sobre su fondo (antes #C77700, 3.1:1).
+  static const Color amber = Color(0xFF8A5300);
   static const Color amberSoft = Color(0xFFFFF1D6);
   static const Color olive = Color(0xFF4F5D33);
   static const Color hoverDay = Color(0xFFF8F4F1);
@@ -47,7 +50,7 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -977,8 +980,14 @@ class _WeeklyView extends StatelessWidget {
             const Divider(height: 12, color: _P.line),
             Row(
               children: [
-                Text('Citas en semana:', style: _sans(8.5, color: _P.textSoft)),
-                const Spacer(),
+                Expanded(
+                  child: Text(
+                    'Citas en semana:',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _sans(8.5, color: _P.textSoft),
+                  ),
+                ),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 7,

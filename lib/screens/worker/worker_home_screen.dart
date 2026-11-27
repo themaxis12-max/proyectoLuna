@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'dart:ui' as ui;
 
@@ -43,7 +44,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -204,9 +205,13 @@ class WorkerHomeScreen extends StatelessWidget {
                         color: _P.textSoft,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Total activo: ${hours}h ${mins}m',
-                        style: _sans(8, color: _P.text),
+                      Flexible(
+                        child: Text(
+                          'Total activo: ${hours}h ${mins}m',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sans(8, color: _P.text),
+                        ),
                       ),
                     ],
                   ),
@@ -355,9 +360,13 @@ class WorkerHomeScreen extends StatelessWidget {
                         color: _P.textSoft,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '${(progress * 100).round()}% de la jornada diaria',
-                        style: _sans(8, color: _P.text),
+                      Flexible(
+                        child: Text(
+                          '${(progress * 100).round()}% de la jornada diaria',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sans(8, color: _P.text),
+                        ),
                       ),
                     ],
                   ),

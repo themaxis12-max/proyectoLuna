@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -34,7 +35,7 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,

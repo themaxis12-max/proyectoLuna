@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -87,7 +88,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -127,18 +128,22 @@ Widget _label(String text) => Padding(
   child: Text(text, style: _sans(11, weight: FontWeight.w600, spacing: 0.3)),
 );
 
-Widget _button(String label, Color bg, Color fg, VoidCallback onTap) => Material(
-  color: bg,
-  borderRadius: BorderRadius.circular(8),
-  child: InkWell(
-    borderRadius: BorderRadius.circular(8),
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Text(label, style: _sans(12, color: fg, weight: FontWeight.w600)),
-    ),
-  ),
-);
+Widget _button(String label, Color bg, Color fg, VoidCallback onTap) =>
+    Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(
+            label,
+            style: _sans(12, color: fg, weight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
 
 Widget _infoBox(List<Widget> children) => Container(
   padding: const EdgeInsets.all(14),
@@ -502,9 +507,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           children: [
             Expanded(child: _label('Monto a abonar (MXN)')),
             InkWell(
-              onTap: () => setState(
-                () => _amount.text = moneyInput(apt.balanceDue),
-              ),
+              onTap: () =>
+                  setState(() => _amount.text = moneyInput(apt.balanceDue)),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
@@ -652,7 +656,9 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: _sans(13, color: _text))),
+          Expanded(
+            child: Text(text, style: _sans(13, color: _text)),
+          ),
           Icon(icon, size: 16, color: _textVariant),
         ],
       ),
@@ -873,7 +879,10 @@ class _CancelDialog extends StatefulWidget {
 
 class _CancelDialogState extends State<_CancelDialog> {
   static const _reasons = [
-    ('Solicitud del cliente con anticipación', 'Solicitud del cliente con anticipación'),
+    (
+      'Solicitud del cliente con anticipación',
+      'Solicitud del cliente con anticipación',
+    ),
     ('Inasistencia / No show', 'Inasistencia / No show'),
     ('Emergencia médica de la especialista', 'Emergencia de especialista'),
     ('Reagendamiento para otra semana', 'Reagendamiento para otra fecha'),
@@ -1080,34 +1089,40 @@ class _DetailDialog extends StatelessWidget {
         Expanded(child: b),
       ],
     );
-    Widget value(String t) =>
-        Text(t, style: _sans(13, color: _text, weight: FontWeight.w600));
-    Widget moneyRow(String label, double v, Color color, {bool strong = false}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: _sans(
-                    13,
-                    color: strong ? _text : _textVariant,
-                    weight: strong ? FontWeight.w700 : FontWeight.w400,
-                  ),
-                ),
+    Widget value(String t) => Text(
+      t,
+      style: _sans(13, color: _text, weight: FontWeight.w600),
+    );
+    Widget moneyRow(
+      String label,
+      double v,
+      Color color, {
+      bool strong = false,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: _sans(
+                13,
+                color: strong ? _text : _textVariant,
+                weight: strong ? FontWeight.w700 : FontWeight.w400,
               ),
-              Text(
-                money.format(v),
-                style: _sans(
-                  strong ? 15 : 13,
-                  color: color,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ],
+            ),
           ),
-        );
+          Text(
+            money.format(v),
+            style: _sans(
+              strong ? 15 : 13,
+              color: color,
+              weight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
 
     return _Shell(
       icon: Icons.receipt_long_outlined,
@@ -1185,7 +1200,11 @@ class _DetailDialog extends StatelessWidget {
           Column(
             children: [
               moneyRow('Precio Total Servicio:', apt.totalAmount, _text),
-              moneyRow('Total efectivamente pagado:', apt.amountPaid, _tertiary),
+              moneyRow(
+                'Total efectivamente pagado:',
+                apt.amountPaid,
+                _tertiary,
+              ),
               const Divider(height: 12, color: _border),
               moneyRow(
                 'Saldo por Liquidar:',
@@ -1303,7 +1322,12 @@ class _DetailDialog extends StatelessWidget {
             ),
           ),
         ),
-        _button('Cerrar', _primary, Colors.white, () => Navigator.of(context).pop()),
+        _button(
+          'Cerrar',
+          _primary,
+          Colors.white,
+          () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }
@@ -1539,8 +1563,8 @@ class _ReceiptDialog extends StatelessWidget {
               for (final p in apt.payments)
                 row(
                   '${DateFormat('dd/MM').format(p.date)} ${p.type} '
-                  '(${p.paymentMethod})'
-                  '${p.pendingValidation ? ' • por validar' : ''}',
+                      '(${p.paymentMethod})'
+                      '${p.pendingValidation ? ' • por validar' : ''}',
                   '${p.isRefund ? '−' : ''}${money.format(p.amount)}',
                 ),
               if (apt.payments.isEmpty) row('Pagos', 'Sin pagos registrados'),

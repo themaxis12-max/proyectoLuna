@@ -137,7 +137,7 @@ void showWorkerToast(BuildContext context, String message) {
               child: Text(
                 message,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10.5,
+                  fontSize: 12,
                   color: Colors.white,
                   fontWeight: FontWeight.w500,
                 ),

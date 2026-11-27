@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +48,7 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -111,7 +112,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   /// Si el paquete elegido ya no aplica (otro cliente u otro servicio), se
   /// quita.
   void _checkPackage() {
-    if (_packageId != null && _usablePackages.every((p) => p.id != _packageId)) {
+    if (_packageId != null &&
+        _usablePackages.every((p) => p.id != _packageId)) {
       _packageId = null;
       if (!_isEdit) _resetDeposit();
     }
@@ -241,7 +243,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     final s = _service;
     // Con una sesión de paquete la cita no se cobra (ya se pagó el paquete).
     if (_packageId != null) return 0;
-    if (e != null && s != null && e.serviceName == s.name && e.packageId == null) {
+    if (e != null &&
+        s != null &&
+        e.serviceName == s.name &&
+        e.packageId == null) {
       return e.totalAmount;
     }
     return s?.price ?? 0;
@@ -266,8 +271,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
   String get _timeText => hmOf(_time);
 
-  String get _endText =>
-      addMinutes(_timeText, _duration);
+  String get _endText => addMinutes(_timeText, _duration);
 
   void _error(String message) => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(message), backgroundColor: const Color(0xFFBA1A1A)),
@@ -358,9 +362,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       );
       return;
     }
-    final paidAfter = _isEdit
-        ? paid
-        : (_depositReceived ? deposit : 0.0);
+    final paidAfter = _isEdit ? paid : (_depositReceived ? deposit : 0.0);
     if (_status == 'Finalizada' && total - paidAfter > 0) {
       _error(
         'No se puede finalizar una cita con saldo pendiente. Liquidar el total primero o cambiar de estado.',
@@ -445,7 +447,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       spa.setAppointmentPackage(e.id, _packageId);
       Navigator.of(context).pop();
       messenger.showSnackBar(
-        SnackBar(content: Text('Cita de $clientName actualizada exitosamente.')),
+        SnackBar(
+          content: Text('Cita de $clientName actualizada exitosamente.'),
+        ),
       );
       return;
     }
@@ -615,32 +619,36 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     onChanged: onChanged,
   );
 
-  Widget _picker(String text, IconData icon, VoidCallback? onTap, {Color fill = _low}) =>
-      InkWell(
+  Widget _picker(
+    String text,
+    IconData icon,
+    VoidCallback? onTap, {
+    Color fill = _low,
+  }) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: fill,
         borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: _sans(13, color: _text),
+            ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  overflow: TextOverflow.ellipsis,
-                  style: _sans(13, color: _text),
-                ),
-              ),
-              Icon(icon, size: 16, color: _textVariant),
-            ],
-          ),
-        ),
-      );
+          Icon(icon, size: 16, color: _textVariant),
+        ],
+      ),
+    ),
+  );
 
   Widget _row(List<Widget> children) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -807,11 +815,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                 ),
                               ),
                               InkWell(
-                                onTap: () =>
-                                    setState(() {
-                                      _newClient = !_newClient;
-                                      _checkPackage();
-                                    }),
+                                onTap: () => setState(() {
+                                  _newClient = !_newClient;
+                                  _checkPackage();
+                                }),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -955,7 +962,11 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                           Icons.calendar_today,
                           () async {
                             final now = SpaClock.now();
-                            final today = DateTime(now.year, now.month, now.day);
+                            final today = DateTime(
+                              now.year,
+                              now.month,
+                              now.day,
+                            );
                             final first = _date.isBefore(today) ? _date : today;
                             final picked = await showDatePicker(
                               context: context,
@@ -984,7 +995,12 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                       ),
                       _field(
                         'Hora Término (Calculada)',
-                        _picker(_endText, Icons.lock_clock, null, fill: _container),
+                        _picker(
+                          _endText,
+                          Icons.lock_clock,
+                          null,
+                          fill: _container,
+                        ),
                       ),
                     ]),
                     // Una cita nueva no elige estado: se agenda como
@@ -1090,7 +1106,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               _moneyBox(
                                 'Anticipo (\$)',
                                 Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     TextField(
                                       controller: _deposit,
@@ -1108,7 +1125,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                       child: InkWell(
                                         onTap: () => setState(_resetDeposit),
                                         child: Padding(
-                                          padding: const EdgeInsets.only(top: 4),
+                                          padding: const EdgeInsets.only(
+                                            top: 4,
+                                          ),
                                           child: Text(
                                             'Recalcular 30%',
                                             style: _sans(
@@ -1188,7 +1207,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                     value: _method,
                                     fill: Colors.white,
                                     items: const [
-                                      ('Transferencia', 'Transferencia Bancaria'),
+                                      (
+                                        'Transferencia',
+                                        'Transferencia Bancaria',
+                                      ),
                                       (
                                         'Tarjeta de débito',
                                         'Tarjeta de débito',
@@ -1424,7 +1446,9 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: _sans(13, color: _text))),
+          Expanded(
+            child: Text(text, style: _sans(13, color: _text)),
+          ),
           Icon(icon, size: 16, color: _textVariant),
         ],
       ),

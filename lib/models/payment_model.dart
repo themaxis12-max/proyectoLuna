@@ -2,10 +2,11 @@ class PaymentModel {
   final String id;
   final String appointmentId;
   final double amount;
-  final String
-  paymentMethod; // 'Transferencia', 'Tarjeta de débito', 'Tarjeta Crédito', 'Efectivo Caja'
-  final String
-  type; // 'Anticipo 30%', 'Saldo Restante', 'Pago Completo', 'Reembolso'
+  /// 'Transferencia', 'Tarjeta de débito', 'Tarjeta Crédito', 'Efectivo Caja'.
+  final String paymentMethod;
+
+  /// 'Anticipo 30%', 'Saldo Restante', 'Pago Completo', 'Reembolso'.
+  final String type;
   final DateTime date;
   final String receiptNumber;
   final String? notes;

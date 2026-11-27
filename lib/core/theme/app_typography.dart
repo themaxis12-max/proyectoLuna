@@ -81,14 +81,14 @@ class AppTypography {
   );
 
   static TextStyle labelMedium = GoogleFonts.plusJakartaSans(
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: FontWeight.w600,
     color: AppColors.textSecondary,
     letterSpacing: 0.2,
   );
 
   static TextStyle labelSmall = GoogleFonts.plusJakartaSans(
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.3,
   );

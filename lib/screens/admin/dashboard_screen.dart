@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'dart:math' as math;
 
@@ -46,7 +47,7 @@ TextStyle _sans(
   FontStyle? style,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -204,14 +205,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(width: 5),
-            Text(
-              '$completed completadas',
-              style: _sans(8.5, color: _P.text, weight: FontWeight.w600),
+            // Con la letra mínima de 12 px pueden no caber los dos textos
+            // completos: se recortan en vez de desbordarse.
+            Flexible(
+              child: Text(
+                '$completed completadas',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(8.5, color: _P.text, weight: FontWeight.w600),
+              ),
             ),
+            const SizedBox(width: 8),
             const Spacer(),
-            Text(
-              '$pending pendientes',
-              style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
+            Flexible(
+              child: Text(
+                '$pending pendientes',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
+              ),
             ),
           ],
         ),

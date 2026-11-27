@@ -157,9 +157,14 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       _notes.text = e.notes;
       _service = services.where((s) => s.name == e.serviceName).firstOrNull;
       _worker = workers.where((w) => w.name == e.workerName).firstOrNull;
-      _client = widget.spa.clients
-          .where((c) => c.name == e.clientName)
-          .firstOrNull;
+      // Por id primero: con dos clientas del mismo nombre, el nombre solo
+      // podría cambiar la cita de clienta sin querer.
+      final clients = widget.spa.clients;
+      _client =
+          clients.where((c) => c.id == e.clientId).firstOrNull ??
+          (e.clientId == null
+              ? clients.where((c) => c.name == e.clientName).firstOrNull
+              : null);
     } else {
       _client = widget.preselectedClient;
       _service = services.firstOrNull;
@@ -187,7 +192,18 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     return s?.price ?? 0;
   }
 
-  /// "19.500" se lee como 19500.
+  /// Duración de la cita: la agendada si se edita sin cambiar de servicio
+  /// (el catálogo pudo cambiar después), o la del catálogo.
+  int get _duration {
+    final e = widget.editing;
+    final s = _service;
+    if (e != null && s != null && e.serviceName == s.name) {
+      return e.durationMinutes;
+    }
+    return s?.durationMinutes ?? 0;
+  }
+
+  /// Formato mexicano: "1,250.50" se lee como 1250.5.
   double get _depositValue => parseMoney(_deposit.text);
 
   void _resetDeposit() =>
@@ -196,7 +212,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   String get _timeText => hmOf(_time);
 
   String get _endText =>
-      addMinutes(_timeText, _service?.durationMinutes ?? 0);
+      addMinutes(_timeText, _duration);
 
   void _error(String message) => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(message), backgroundColor: const Color(0xFFBA1A1A)),
@@ -308,7 +324,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
         e.time != _timeText ||
         !DateUtils.isSameDay(e.date, _date) ||
         e.workerName != worker.name ||
-        e.durationMinutes != service.durationMinutes;
+        e.durationMinutes != _duration;
     var cabin = e?.cabinNumber ?? SpaDataService.cabins.first;
     final needsCheck =
         _status != 'Cancelada' &&
@@ -319,7 +335,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       final slot = spa.checkSlot(
         date: _date,
         time: _timeText,
-        durationMinutes: service.durationMinutes,
+        durationMinutes: _duration,
         workerName: worker.name,
         ignoreId: e?.id,
         preferredCabin: e?.cabinNumber,
@@ -351,10 +367,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           clientPhone: clientPhone,
           clientEmail: clientEmail,
           clientAvatar: clientAvatar,
-          clientId: created?.id ?? _client?.id,
+          clientId: created?.id ?? _client?.id ?? e.clientId,
           serviceName: service.name,
           serviceCategory: service.category,
-          durationMinutes: service.durationMinutes,
+          durationMinutes: _duration,
           totalAmount: total,
           workerName: worker.name,
           workerAvatar: worker.avatarUrl,
@@ -383,7 +399,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       clientId: created?.id ?? _client?.id,
       serviceName: service.name,
       serviceCategory: service.category,
-      durationMinutes: service.durationMinutes,
+      durationMinutes: _duration,
       totalAmount: total,
       workerName: worker.name,
       workerAvatar: worker.avatarUrl,
@@ -1032,8 +1048,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                     items: const [
                                       ('Transferencia', 'Transferencia Bancaria'),
                                       (
-                                        'POS Redelcom (Débito)',
-                                        'Tarjeta Débito (POS Redelcom)',
+                                        'Tarjeta de débito',
+                                        'Tarjeta de débito',
                                       ),
                                       ('Tarjeta Crédito', 'Tarjeta Crédito'),
                                       ('Efectivo Caja', 'Efectivo Caja'),
@@ -1048,7 +1064,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                     controller: _reference,
                                     style: _sans(13, color: _text),
                                     decoration: _deco(
-                                      'Ej. TRF-88192 o Voucher POS',
+                                      'Ej. referencia SPEI o folio de terminal',
                                       fill: Colors.white,
                                     ),
                                   ),

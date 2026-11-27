@@ -1,6 +1,6 @@
 // Conversión entre los valores que muestra la app y los que guarda Supabase.
 //
-// La app trabaja con textos de pantalla ("En curso", "POS Redelcom (Débito)")
+// La app trabaja con textos de pantalla ("En curso", "Tarjeta de débito")
 // y con fecha + hora "HH:mm" en la hora local del equipo. La base guarda
 // valores fijos en minúsculas (`en_proceso`, `tarjeta`) y marcas de tiempo
 // con zona horaria. Todo lo que cruza de un lado al otro pasa por aquí.

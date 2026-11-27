@@ -179,6 +179,16 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     // La ficha de trabajador local enlaza la solicitud (id, foto y cargo).
     final worker = spa.workerForUser(id: user?.id, name: user?.name);
     final workerName = worker?.name ?? user?.name ?? '';
+    // Con la base conectada la solicitud necesita la ficha: el id de la
+    // cuenta no sirve como especialista y la solicitud no se guardaría.
+    if (worker == null && spa.isConnected) {
+      showWorkerToast(
+        context,
+        'Tu cuenta no está vinculada a tu ficha de especialista. '
+        'Pide a la administración que la vincule para enviar solicitudes.',
+      );
+      return;
+    }
 
     var request = ScheduleRequestModel(
       id: newId(),
@@ -683,7 +693,7 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
                 contentPadding: const EdgeInsets.all(8),
                 hintMaxLines: 4,
                 hintText:
-                    'Describe brevemente la razón de tu ausencia (ej. Certificación en Drenaje Linfático en Sede Providencia / Consulta traumatológica con orden de examen médico)...',
+                    'Describe brevemente la razón de tu ausencia (ej. curso de drenaje linfático o cita médica)...',
                 hintStyle: _sans(13, height: 1.54),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(4),

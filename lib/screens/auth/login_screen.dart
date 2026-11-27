@@ -91,14 +91,14 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(
           () => _errorMessage = offline
               ? 'No se pudo conectar con el servidor de Luna Spa. Revisa tu conexión a internet e intenta de nuevo.'
-              : error.message,
+              : AuthService.describeLoginError(error),
         );
       }
     } catch (_) {
       if (mounted) {
         setState(
           () => _errorMessage =
-              'No se pudo conectar con Supabase. Intenta de nuevo.',
+              'No pudimos iniciar sesión. Intenta de nuevo en un momento.',
         );
       }
     } finally {

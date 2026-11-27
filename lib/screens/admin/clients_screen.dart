@@ -83,8 +83,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
     context,
   ).showSnackBar(SnackBar(content: Text(message)));
 
+  /// Cita de la clienta [c]: por id; solo las citas sin id se enlazan por
+  /// nombre (así dos clientas homónimas no comparten historial).
+  static bool _isOf(AppointmentModel a, ClientModel c) =>
+      a.clientId != null ? a.clientId == c.id : a.clientName == c.name;
+
   List<AppointmentModel> _history(SpaDataService spa, ClientModel c) =>
-      spa.appointments.where((a) => a.clientName == c.name).toList()
+      spa.appointments.where((a) => _isOf(a, c)).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
 
   /// Visitas ya registradas más las citas vigentes aún no atendidas.
@@ -93,7 +98,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
       spa.appointments
           .where(
             (a) =>
-                a.clientName == c.name &&
+                _isOf(a, c) &&
                 a.status != 'Cancelada' &&
                 a.status != 'Finalizada',
           )

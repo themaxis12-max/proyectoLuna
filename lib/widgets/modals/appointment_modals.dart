@@ -401,7 +401,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     text: moneyInput(widget.apt.balanceDue),
   );
   final _reference = TextEditingController();
-  String _method = 'POS Redelcom (Débito)';
+  String _method = 'Tarjeta de débito';
 
   @override
   void dispose() {
@@ -413,7 +413,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   void _submit() {
     final apt = widget.apt;
     final messenger = ScaffoldMessenger.of(context);
-    // En Chile se escribe "45.000": se dejan solo los dígitos.
+    // Formato mexicano: "1,250.50" se lee como 1250.5.
     final amount = parseMoney(_amount.text);
     if (amount <= 0) {
       messenger.showSnackBar(
@@ -432,7 +432,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       return;
     }
     final ref = _reference.text.trim();
-    widget.spa.registerPayment(
+    final rejected = widget.spa.registerPayment(
       appointmentId: apt.id,
       amount: amount,
       paymentMethod: _method,
@@ -441,6 +441,10 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           : (apt.amountPaid <= 0 ? 'Anticipo' : 'Abono'),
       notes: ref.isEmpty ? null : 'Comprobante: $ref',
     );
+    if (rejected != null) {
+      messenger.showSnackBar(SnackBar(content: Text(rejected)));
+      return;
+    }
     Navigator.of(context).pop();
     messenger.showSnackBar(
       SnackBar(
@@ -485,7 +489,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         const SizedBox(height: 16),
         Row(
           children: [
-            Expanded(child: _label('Monto a abonar (\$ CLP)')),
+            Expanded(child: _label('Monto a abonar (MXN)')),
             InkWell(
               onTap: () => setState(
                 () => _amount.text = moneyInput(apt.balanceDue),
@@ -516,8 +520,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           icon: const Icon(Icons.expand_more, size: 18, color: _textVariant),
           items: const [
             DropdownMenuItem(
-              value: 'POS Redelcom (Débito)',
-              child: Text('Tarjeta Débito (POS Redelcom)'),
+              value: 'Tarjeta de débito',
+              child: Text('Tarjeta de débito'),
             ),
             DropdownMenuItem(
               value: 'Tarjeta Crédito',
@@ -539,7 +543,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         TextField(
           controller: _reference,
           style: _sans(13, color: _text),
-          decoration: _deco('Ej. Voucher #9910 o Transferencia Banco Chile'),
+          decoration: _deco('Ej. folio 9910 o referencia SPEI'),
         ),
       ],
       footer: [

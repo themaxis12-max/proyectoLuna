@@ -62,7 +62,13 @@ class AppointmentModel {
 
   int get depositRequired => depositFor(totalAmount);
   bool get meetsDeposit => meetsDepositFor(amountPaid, totalAmount);
-  double get balanceDue => (totalAmount - amountPaid).clamp(0, totalAmount);
+  /// Saldo redondeado a centavos: sumar abonos con decimales deja restos
+  /// como 0.00000000000005 que no deben contar como deuda.
+  double get balanceDue =>
+      roundCents(totalAmount - amountPaid).clamp(0, totalAmount).toDouble();
+
+  /// Redondea un monto a centavos.
+  static double roundCents(double amount) => (amount * 100).round() / 100;
 
   AppointmentModel copyWith({
     String? id,

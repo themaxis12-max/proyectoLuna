@@ -36,6 +36,11 @@ class AuthService extends ChangeNotifier {
       if (user != null) await _loadProfile(user);
     } catch (_) {
       _currentUser = null;
+      // Perfil inactivo o rol sin acceso: se borra también la sesión
+      // guardada en la computadora.
+      try {
+        await _client.auth.signOut();
+      } catch (_) {}
     } finally {
       _loading = false;
       notifyListeners();
@@ -127,6 +132,29 @@ class AuthService extends ChangeNotifier {
     } catch (_) {
       return 'No se pudo conectar con el servidor. Intenta de nuevo.';
     }
+  }
+
+  /// Mensaje en español para un error al iniciar sesión. Los errores que
+  /// lanza la propia app (sin código de estado) ya vienen en español; los de
+  /// Supabase llegan en inglés y se traducen.
+  static String describeLoginError(AuthException error) {
+    if (error.statusCode == null) return error.message;
+    final m = error.message.toLowerCase();
+    if (m.contains('invalid login credentials') || m.contains('invalid')) {
+      return 'El correo o la contraseña no coinciden. Revísalos e intenta de '
+          'nuevo.';
+    }
+    if (m.contains('not confirmed')) {
+      return 'Esta cuenta aún no está confirmada. Pide ayuda a la '
+          'administración.';
+    }
+    if (m.contains('banned')) {
+      return 'Esta cuenta está desactivada. Pide ayuda a la administración.';
+    }
+    if (m.contains('rate limit') || m.contains('too many')) {
+      return 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
+    }
+    return 'No pudimos iniciar sesión. Intenta de nuevo en un momento.';
   }
 
   /// Traduce los mensajes de Supabase Auth sobre contraseñas.

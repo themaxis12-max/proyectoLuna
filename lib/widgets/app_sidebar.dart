@@ -349,6 +349,7 @@ class AppSidebar extends StatelessWidget {
   }
 
   void _showLogoutDialog(BuildContext context, AuthService auth) {
+    final spa = context.read<SpaDataService>();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -369,7 +370,9 @@ class AppSidebar extends StatelessWidget {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () {
               Navigator.of(ctx).pop();
-              auth.logout();
+              // Primero terminan los guardados en cola: sin sesión la base
+              // ya no los aceptaría y se perderían sin aviso.
+              spa.pendingWrites.whenComplete(auth.logout);
             },
             child: const Text('Cerrar Sesión'),
           ),

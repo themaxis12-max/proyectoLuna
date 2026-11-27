@@ -517,7 +517,13 @@ class SpaDataService extends ChangeNotifier {
     String? cabin,
   }) {
     final index = _appointments.indexWhere((a) => a.id == id);
-    if (index != -1) {
+    // Una cita iniciada o cerrada ya no se mueve.
+    if (index != -1 &&
+        !const {
+          'En curso',
+          'Finalizada',
+          'Cancelada',
+        }.contains(_appointments[index].status)) {
       final worker = workerName == null
           ? null
           : _workers.where((w) => w.name == workerName).firstOrNull;
@@ -537,7 +543,10 @@ class SpaDataService extends ChangeNotifier {
 
   void cancelAppointment(String id, String reason) {
     final index = _appointments.indexWhere((a) => a.id == id);
-    if (index != -1) {
+    // Una cita finalizada o ya cancelada no se vuelve a cancelar.
+    if (index != -1 &&
+        _appointments[index].status != 'Finalizada' &&
+        _appointments[index].status != 'Cancelada') {
       _appointments[index] = _appointments[index].copyWith(
         status: 'Cancelada',
         cancellationReason: reason,
@@ -656,7 +665,9 @@ class SpaDataService extends ChangeNotifier {
   /// Registra un pago. Si con él la cita queda pagada por completo y estaba
   /// Pendiente, pasa a Confirmada (salvo con [promote] en false, que usa el
   /// formulario para respetar el estado elegido por la administradora).
-  void registerPayment({
+  /// Devuelve null si se registró, o el motivo del rechazo: monto en cero o
+  /// negativo, mayor al saldo, o cita cerrada.
+  String? registerPayment({
     required String appointmentId,
     required double amount,
     required String paymentMethod,
@@ -665,12 +676,21 @@ class SpaDataService extends ChangeNotifier {
     bool promote = true,
   }) {
     final index = _appointments.indexWhere((a) => a.id == appointmentId);
-    if (index != -1) {
+    if (index == -1) return 'La cita ya no existe.';
+    {
       final current = _appointments[index];
-      final newAmountPaid = (current.amountPaid + amount).clamp(
-        0.0,
-        current.totalAmount,
-      );
+      amount = AppointmentModel.roundCents(amount);
+      if (amount <= 0) return 'El monto debe ser mayor a \$0.';
+      if (current.status == 'Finalizada' || current.status == 'Cancelada') {
+        return 'No se puede cobrar una cita cerrada.';
+      }
+      if (amount > current.balanceDue) {
+        return 'El monto supera el saldo pendiente de '
+            '${money.format(current.balanceDue)}.';
+      }
+      final newAmountPaid = AppointmentModel.roundCents(
+        current.amountPaid + amount,
+      ).clamp(0.0, current.totalAmount).toDouble();
       final newPayment = PaymentModel(
         id: newId(),
         appointmentId: appointmentId,
@@ -703,6 +723,7 @@ class SpaDataService extends ChangeNotifier {
         _persist((r) => r.setAppointmentStatus(appointmentId, newStatus));
       }
     }
+    return null;
   }
 
   // --- MÉTODOS DE NEGOCIO PARA CLIENTAS ---
@@ -758,6 +779,14 @@ class SpaDataService extends ChangeNotifier {
       // Las promociones guardan los servicios por nombre: se renombran
       // también para que el paquete no pierda el servicio.
       if (oldName != service.name) {
+        // Las citas también lo enlazan por nombre al guardarse.
+        for (var i = 0; i < _appointments.length; i++) {
+          if (_appointments[i].serviceName == oldName) {
+            _appointments[i] = _appointments[i].copyWith(
+              serviceName: service.name,
+            );
+          }
+        }
         for (var i = 0; i < _promotions.length; i++) {
           final names = _promotions[i].serviceNames;
           if (names.contains(oldName)) {

@@ -2,7 +2,7 @@ class PaymentModel {
   final String id;
   final String appointmentId;
   final double amount;
-  final String paymentMethod; // 'Transferencia', 'POS Redelcom (Débito)', 'Tarjeta Crédito', 'Efectivo Caja'
+  final String paymentMethod; // 'Transferencia', 'Tarjeta de débito', 'Tarjeta Crédito', 'Efectivo Caja'
   final String type; // 'Anticipo 30%', 'Saldo Restante', 'Pago Completo'
   final DateTime date;
   final String receiptNumber;

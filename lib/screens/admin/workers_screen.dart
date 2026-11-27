@@ -371,7 +371,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
               TextField(
                 controller: role,
                 style: _sans(13, color: _P.text),
-                decoration: _deco('Ej. Masoterapeuta & Kinesiología'),
+                decoration: _deco('Ej. Masajista y fisioterapia'),
               ),
               const SizedBox(height: 12),
               Row(

@@ -221,12 +221,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  label('Monto (\$ CLP)'),
+                                  label('Monto (MXN)'),
                                   TextField(
                                     controller: amountCtrl,
                                     keyboardType: TextInputType.number,
                                     style: _sans(13, color: _P.text),
-                                    decoration: deco('Ej: 25000'),
+                                    decoration: deco('Ej: 800'),
                                   ),
                                 ],
                               ),
@@ -378,9 +378,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     // cuya fecha cae en el periodo. Lo que no es efectivo ni transferencia
     // (o no tiene medio registrado) se cuenta como tarjeta.
     final payments = active.expand((a) => a.payments).toList();
+    // Los reembolsos restan, igual que en lo pagado de cada cita.
     double byMethod(bool Function(String) test) => payments
         .where((p) => test(p.paymentMethod.toLowerCase()))
-        .fold(0.0, (s, p) => s + p.amount);
+        .fold(
+          0.0,
+          (s, p) => p.type.toLowerCase().contains('reembolso')
+              ? s - p.amount
+              : s + p.amount,
+        );
     final cash = byMethod((m) => m.contains('efectivo'));
     final transfer = byMethod((m) => m.contains('transfer'));
     final income = received;
@@ -400,7 +406,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final topServices = top.take(4).toList();
     final topTotal = topServices.fold(0, (s, e) => s + e.value);
 
-    final query = _search.trim().toLowerCase();
+    final query = normalize(_search.trim());
     final rows = all.where((a) {
       final okStatus = switch (_statusFilter) {
         'finalizada' => a.status == 'Finalizada',
@@ -411,9 +417,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       };
       if (!okStatus) return false;
       if (query.isEmpty) return true;
-      return a.clientName.toLowerCase().contains(query) ||
-          a.serviceName.toLowerCase().contains(query) ||
-          a.workerName.toLowerCase().contains(query);
+      return normalize(a.clientName).contains(query) ||
+          normalize(a.serviceName).contains(query) ||
+          normalize(a.workerName).contains(query);
     }).toList();
 
     return Container(
@@ -704,7 +710,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         Wrap(
           spacing: 14,
           children: [
-            _dotText(_P.tertiary, 'Moneda: CLP (\$)'),
+            _dotText(_P.tertiary, r'Moneda: MXN ($)'),
             _dotText(_P.primary, 'Filtro sincronizado en tiempo real'),
           ],
         ),

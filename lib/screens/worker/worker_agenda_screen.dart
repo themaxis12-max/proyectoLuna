@@ -798,7 +798,7 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Intervalo de Colación y Pausa Técnica',
+            'Hora de comida y descanso',
             style: _sans(15, weight: FontWeight.w600),
           ),
         ),
@@ -1710,7 +1710,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
 
   void _submit() {
     final apt = widget.apt;
-    // "30.000" se lee como 30000.
+    // Formato mexicano: "1,250.50" se lee como 1250.5.
     final amount = parseMoney(_amount.text);
     if (amount <= 0) {
       showWorkerToast(context, 'Por favor ingresa un monto válido mayor a cero');
@@ -1724,13 +1724,17 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
       return;
     }
     final label = _methods.firstWhere((m) => m.$1 == _method).$2;
-    widget.spa.registerPayment(
+    final rejected = widget.spa.registerPayment(
       appointmentId: apt.id,
       amount: amount,
       paymentMethod: _method,
       type: amount >= apt.balanceDue ? 'Saldo Restante' : 'Abono',
-      notes: 'Cobro registrado por el especialista en cabina.',
+      notes: 'Cobro registrado por la especialista en cabina.',
     );
+    if (rejected != null) {
+      showWorkerToast(context, rejected);
+      return;
+    }
     final toastContext = Navigator.of(context).context;
     Navigator.of(context).pop();
     showWorkerToast(
@@ -1905,7 +1909,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Monto a Cobrar (\$ CLP) *',
+                      'Monto a cobrar (MXN) *',
                       style: _sans(12, color: _P.text, weight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),

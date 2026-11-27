@@ -142,10 +142,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   bool _matchesQuery(AppointmentModel a) {
     if (_query.isEmpty) return true;
-    final q = _query.toLowerCase();
-    return a.clientName.toLowerCase().contains(q) ||
-        a.serviceName.toLowerCase().contains(q) ||
-        a.workerName.toLowerCase().contains(q);
+    final q = normalize(_query);
+    return normalize(a.clientName).contains(q) ||
+        normalize(a.serviceName).contains(q) ||
+        normalize(a.workerName).contains(q);
   }
 
   @override

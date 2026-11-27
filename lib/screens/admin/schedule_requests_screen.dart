@@ -132,8 +132,15 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
       return start >= hours.$1 && start + c.durationMinutes <= hours.$2;
     }
 
+    // Debe estar autorizada para el servicio, con la misma regla que el
+    // formulario de citas (la base rechaza a quien no lo está).
+    bool canDo(AppointmentModel c) =>
+        w.specialties.contains(c.serviceName) ||
+        w.specialties.contains(c.serviceCategory);
+
     return conflicts.every(
       (c) =>
+          canDo(c) &&
           withinHours(c) &&
           spa.findScheduleConflict(
                 date: c.date,

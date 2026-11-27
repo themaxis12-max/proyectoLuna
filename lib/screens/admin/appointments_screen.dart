@@ -107,16 +107,16 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           : 'Jornada ${_shortDate(first)} - ${_shortDate(last)}';
     }
 
-    final query = _search.trim().toLowerCase();
+    final query = normalize(_search.trim());
     final rows = all.where((a) {
       if (_status != 'todos' && a.status != _status) return false;
       if (_payment != 'todos' && paymentCategory(a) != _payment) return false;
       if (_worker != 'todas' && a.workerName != _worker) return false;
       if (query.isEmpty) return true;
-      return a.clientName.toLowerCase().contains(query) ||
-          a.clientPhone.toLowerCase().contains(query) ||
-          a.serviceName.toLowerCase().contains(query) ||
-          a.workerName.toLowerCase().contains(query);
+      return normalize(a.clientName).contains(query) ||
+          normalize(a.clientPhone).contains(query) ||
+          normalize(a.serviceName).contains(query) ||
+          normalize(a.workerName).contains(query);
     }).toList();
 
     final workerNames = {
@@ -723,7 +723,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   _action(
                     Icons.edit_calendar_outlined,
                     'Reagendar',
-                    !closed
+                    !closed && a.status != 'En curso'
                         ? () => AppointmentModals.showRescheduleDialog(
                             context,
                             spa,

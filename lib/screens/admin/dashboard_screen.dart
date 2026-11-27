@@ -92,13 +92,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         todayAppointments.where((a) => a.status == status).length;
 
     final statusFilter = _filters.firstWhere((f) => f.$1 == _selectedFilter).$2;
-    final query = _search.trim().toLowerCase();
+    final query = normalize(_search.trim());
     final filtered = todayAppointments.where((a) {
       if (statusFilter != null && a.status != statusFilter) return false;
       if (query.isEmpty) return true;
-      return a.clientName.toLowerCase().contains(query) ||
-          a.serviceName.toLowerCase().contains(query) ||
-          a.workerName.toLowerCase().contains(query);
+      return normalize(a.clientName).contains(query) ||
+          normalize(a.serviceName).contains(query) ||
+          normalize(a.workerName).contains(query);
     }).toList();
 
     final upcoming =

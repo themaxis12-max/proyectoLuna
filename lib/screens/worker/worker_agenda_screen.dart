@@ -1739,7 +1739,10 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
     Navigator.of(context).pop();
     showWorkerToast(
       toastContext,
-      'Pago de ${money.format(amount)} registrado exitosamente ($label).',
+      label.toLowerCase().contains('efectivo')
+          ? 'Cobro de ${money.format(amount)} en efectivo registrado: queda '
+                'por validar hasta que la administración confirme que llegó a caja.'
+          : 'Pago de ${money.format(amount)} registrado exitosamente ($label).',
     );
   }
 

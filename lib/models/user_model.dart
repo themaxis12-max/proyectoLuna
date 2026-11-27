@@ -1,7 +1,4 @@
-enum UserRole {
-  administradora,
-  especialista,
-}
+enum UserRole { administradora, especialista }
 
 class UserModel {
   final String id;
@@ -40,7 +37,8 @@ class UserModel {
     name: 'Elena Morales',
     email: 'elena@lunaspa.com',
     role: UserRole.administradora,
-    avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+    avatarUrl:
+        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
     phone: '+56 9 8123 4567',
     specialty: 'Gestión & Dirección',
   );
@@ -50,7 +48,8 @@ class UserModel {
     name: 'Martín Vega',
     email: 'martin@lunaspa.com',
     role: UserRole.especialista,
-    avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
+    avatarUrl:
+        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
     phone: '+56 9 7234 5678',
     specialty: 'Masajes & Hidroterapia',
   );

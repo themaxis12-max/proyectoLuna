@@ -150,6 +150,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         .where(spaData.hasLeaveConflict)
                         .length,
                   ),
+                  // Cobros en efectivo por confirmar y citas sin
+                  // especialista tras un permiso: requieren a la
+                  // administración.
+                  _AttentionCard(spa: spaData),
                   const SizedBox(height: 16),
                   _buildTodayCard(
                     context,
@@ -1400,6 +1404,118 @@ class _UpcomingCardState extends State<_UpcomingCard> {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tareas que esperan a la administración: efectivo que cobraron las
+/// especialistas y falta confirmar, y citas que quedaron sin especialista
+/// al aprobar un permiso. Cada fila abre el detalle de la cita, donde se
+/// resuelve. No se muestra si no hay nada pendiente.
+class _AttentionCard extends StatelessWidget {
+  const _AttentionCard({required this.spa});
+
+  final SpaDataService spa;
+
+  @override
+  Widget build(BuildContext context) {
+    final cash = spa.paymentsToValidate;
+    final reassign = spa.appointments
+        .where(
+          (a) =>
+              a.needsReassignment &&
+              (a.status == 'Pendiente' || a.status == 'Confirmada'),
+        )
+        .toList()
+      ..sort((a, b) {
+        final d = a.date.compareTo(b.date);
+        return d != 0 ? d : a.time.compareTo(b.time);
+      });
+    if (cash.isEmpty && reassign.isEmpty) return const SizedBox.shrink();
+
+    Widget row(IconData icon, Color color, String text, AppointmentModel a) =>
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => AppointmentModals.showAppointmentDetail(context, spa, a),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(text, style: _sans(13, color: _P.text)),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: _P.textSoft),
+              ],
+            ),
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFDE68A)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.notification_important_outlined,
+                  size: 20,
+                  color: Color(0xFF92400E),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Pendientes de la administración',
+                  style: _serif(17, color: const Color(0xFF78350F)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final c in cash.take(5))
+              row(
+                Icons.hourglass_top_rounded,
+                const Color(0xFF92400E),
+                'Confirmar ${money.format(c.payment.amount)} en efectivo de '
+                '${c.appointment.clientName} '
+                '(cobró ${c.appointment.workerName}, '
+                '${DateFormat('dd/MM').format(c.payment.date)})',
+                c.appointment,
+              ),
+            if (cash.length > 5)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 2),
+                child: Text(
+                  'y ${cash.length - 5} cobro(s) más por validar.',
+                  style: _sans(12, color: _P.textSoft),
+                ),
+              ),
+            for (final a in reassign.take(5))
+              row(
+                Icons.person_search_outlined,
+                _P.red,
+                'Asignar especialista: ${a.clientName}, ${a.serviceName} '
+                '(${DateFormat('dd/MM').format(a.date)} ${a.time})',
+                a,
+              ),
+            if (reassign.length > 5)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 2),
+                child: Text(
+                  'y ${reassign.length - 5} cita(s) más por reasignar.',
+                  style: _sans(12, color: _P.textSoft),
+                ),
+              ),
           ],
         ),
       ),

@@ -8,6 +8,7 @@ import 'core/utils/spa_clock.dart';
 import 'data/supabase_spa_repository.dart';
 import 'widgets/design_scale.dart';
 import 'widgets/inactivity_logout.dart';
+import 'widgets/modals/change_password_dialog.dart';
 import 'screens/admin/admin_shell.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/worker/worker_shell.dart';
@@ -48,6 +49,7 @@ class LunaSpaApp extends StatelessWidget {
         ChangeNotifierProxyProvider<AuthService, SpaDataService>(
           create: (_) => SpaDataService(),
           update: (_, auth, spa) => spa!
+            ..adminSession = auth.isAdmin
             ..bindSession(
               auth.sessionUserId,
               () => SupabaseSpaRepository(Supabase.instance.client),
@@ -83,6 +85,11 @@ class AuthGate extends StatelessWidget {
         maxFactor: 1.33,
         child: LoginScreen(),
       );
+    }
+
+    // Contraseña puesta por la administración: se cambia antes de entrar.
+    if (auth.mustChangePassword) {
+      return ForcedPasswordChangeScreen(auth: auth);
     }
 
     final spa = context.watch<SpaDataService>();

@@ -54,7 +54,18 @@ class AppointmentModals {
     BuildContext context,
     SpaDataService spaData,
     AppointmentModel appointment,
-  ) => _show(context, _DetailDialog(apt: appointment));
+  ) => _show(context, _DetailDialog(spa: spaData, aptId: appointment.id));
+
+  // --- MODAL: REEMBOLSO ---
+  static void showRefundDialog(
+    BuildContext context,
+    SpaDataService spaData,
+    AppointmentModel appointment,
+  ) => _show(context, _RefundDialog(spa: spaData, apt: appointment));
+
+  // --- MODAL: COMPROBANTE ---
+  static void showReceipt(BuildContext context, AppointmentModel appointment) =>
+      _show(context, _ReceiptDialog(apt: appointment));
 }
 
 // ---- Estilo compartido ----------------------------------------------------
@@ -1005,12 +1016,46 @@ class _CancelDialogState extends State<_CancelDialog> {
 // DETALLES DE LA CITA
 // -------------------------------------------------------------
 class _DetailDialog extends StatelessWidget {
-  const _DetailDialog({required this.apt});
+  const _DetailDialog({required this.spa, required this.aptId});
 
-  final AppointmentModel apt;
+  final SpaDataService spa;
+  final String aptId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    // Se reconstruye al validar un cobro o registrar un reembolso.
+    listenable: spa,
+    builder: (context, _) {
+      final apt = spa.appointments.where((a) => a.id == aptId).firstOrNull;
+      if (apt == null) {
+        return _Shell(
+          icon: Icons.receipt_long_outlined,
+          title: 'Cita no disponible',
+          subtitle: 'Se eliminó o ya no tienes acceso a ella.',
+          body: const [],
+          footer: [
+            _button(
+              'Cerrar',
+              _primary,
+              Colors.white,
+              () => Navigator.of(context).pop(),
+            ),
+          ],
+        );
+      }
+      return _content(context, apt);
+    },
+  );
+
+  Widget _content(BuildContext context, AppointmentModel apt) {
+    final admin = spa.adminSession;
+    void notify(String? error, String ok) =>
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error ?? ok),
+            backgroundColor: error == null ? null : _red,
+          ),
+        );
     Widget block(String label, Widget child) => Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1150,7 +1195,7 @@ class _DetailDialog extends StatelessWidget {
               ),
               for (final p in apt.payments)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: 6),
                   child: Row(
                     children: [
                       Expanded(
@@ -1159,16 +1204,62 @@ class _DetailDialog extends StatelessWidget {
                           style: _caption(),
                         ),
                       ),
+                      if (p.pendingValidation) ...[
+                        _pendingCashPill(),
+                        const SizedBox(width: 6),
+                      ],
                       Text(
-                        '+${money.format(p.amount)}',
-                        style: _caption(color: _tertiary),
+                        '${p.isRefund ? '−' : '+'}${money.format(p.amount)}',
+                        style: _caption(color: p.isRefund ? _red : _tertiary),
                       ),
                     ],
                   ),
                 ),
+              // La administración confirma el efectivo que cobró la
+              // especialista (o lo rechaza si no llegó a caja).
+              for (final p in apt.payments.where((p) => p.pendingValidation))
+                if (admin)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      children: [
+                        _button(
+                          'Rechazar ${money.format(p.amount)}',
+                          const Color(0xFFFEE2E2),
+                          _red,
+                          () => notify(
+                            spa.resolveCashPayment(p.id, approve: false),
+                            'Cobro rechazado: la cita vuelve a tener ese saldo.',
+                          ),
+                        ),
+                        _button(
+                          'Confirmar efectivo recibido',
+                          _tertiaryFixed,
+                          _tertiary,
+                          () => notify(
+                            spa.resolveCashPayment(p.id, approve: true),
+                            'Cobro confirmado.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
             ],
           ),
         ),
+        if (apt.packageId != null) ...[
+          const SizedBox(height: 12),
+          block(
+            'Paquete',
+            Text(
+              'Esta cita usa una sesión del paquete '
+              '${spa.packages.where((p) => p.id == apt.packageId).firstOrNull?.name ?? 'del cliente'}.',
+              style: _sans(13, color: _text),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         block(
           'Notas Administrativas',
@@ -1186,15 +1277,17 @@ class _DetailDialog extends StatelessWidget {
         ],
       ],
       footer: [
+        if (admin && apt.amountPaid > 0)
+          _button(
+            'Registrar reembolso',
+            const Color(0xFFFEE2E2),
+            _red,
+            () => AppointmentModals.showRefundDialog(context, spa, apt),
+          ),
+        // Vista previa del comprobante (todavía no se imprime).
         InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Enviando comprobante de atención a la impresora térmica de recepción...',
-              ),
-            ),
-          ),
+          onTap: () => AppointmentModals.showReceipt(context, apt),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: Row(
@@ -1211,6 +1304,267 @@ class _DetailDialog extends StatelessWidget {
           ),
         ),
         _button('Cerrar', _primary, Colors.white, () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
+
+// -------------------------------------------------------------
+// COBRO POR VALIDAR
+// -------------------------------------------------------------
+
+/// Insignia del efectivo que cobró una especialista y la administración aún
+/// no confirma.
+Widget _pendingCashPill() => Tooltip(
+  message:
+      'Efectivo cobrado por la especialista: la administración debe '
+      'confirmar que llegó a caja.',
+  child: _pill(
+    'Por validar',
+    const Color(0xFFFEF3C7),
+    const Color(0xFF78350F),
+    border: const Color(0xFFFDE68A),
+    radius: 6,
+    leading: const Icon(
+      Icons.hourglass_top_rounded,
+      size: 13,
+      color: Color(0xFF78350F),
+    ),
+  ),
+);
+
+// -------------------------------------------------------------
+// REEMBOLSO
+// -------------------------------------------------------------
+class _RefundDialog extends StatefulWidget {
+  const _RefundDialog({required this.spa, required this.apt});
+
+  final SpaDataService spa;
+  final AppointmentModel apt;
+
+  @override
+  State<_RefundDialog> createState() => _RefundDialogState();
+}
+
+class _RefundDialogState extends State<_RefundDialog> {
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  String _method = 'Efectivo Caja';
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final amount = parseMoney(_amount.text);
+    if (_reason.text.trim().isEmpty) {
+      setState(() => _error = 'Escribe el motivo del reembolso.');
+      return;
+    }
+    final error = widget.spa.registerRefund(
+      appointmentId: widget.apt.id,
+      amount: amount,
+      paymentMethod: _method,
+      notes: 'Motivo: ${_reason.text.trim()}',
+    );
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Reembolso de ${money.format(amount)} registrado para '
+          '${widget.apt.clientName}.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apt = widget.apt;
+    return _Shell(
+      icon: Icons.undo_rounded,
+      title: 'Registrar reembolso',
+      subtitle: 'Devolución de dinero a ${apt.clientName}',
+      body: [
+        _infoBox([
+          Row(
+            children: [
+              Expanded(child: Text('Cobrado en esta cita:', style: _sans(13))),
+              Text(
+                money.format(apt.amountPaid),
+                style: _sans(16, color: _primary, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _label('Monto a devolver (MXN)'),
+        TextField(
+          controller: _amount,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          style: _sans(16, color: _text, weight: FontWeight.w700),
+          decoration: _deco('0.00'),
+        ),
+        const SizedBox(height: 16),
+        _label('Medio de devolución'),
+        DropdownButtonFormField<String>(
+          initialValue: _method,
+          isExpanded: true,
+          decoration: _deco(null),
+          style: _sans(13, color: _text),
+          items: const [
+            DropdownMenuItem(value: 'Efectivo Caja', child: Text('Efectivo')),
+            DropdownMenuItem(
+              value: 'Transferencia',
+              child: Text('Transferencia Bancaria'),
+            ),
+            DropdownMenuItem(
+              value: 'Tarjeta de débito',
+              child: Text('Tarjeta (contracargo)'),
+            ),
+          ],
+          onChanged: (v) => _method = v ?? _method,
+        ),
+        const SizedBox(height: 16),
+        _label('Motivo *'),
+        TextField(
+          controller: _reason,
+          style: _sans(13, color: _text),
+          decoration: _deco('Ej. cancelación con anticipo pagado'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: _sans(12, color: _red)),
+        ],
+      ],
+      footer: [
+        _button('Cancelar', _high, _text, () => Navigator.of(context).pop()),
+        _button('Registrar reembolso', _red, Colors.white, _submit),
+      ],
+    );
+  }
+}
+
+// -------------------------------------------------------------
+// COMPROBANTE (vista previa; todavía no se imprime)
+// -------------------------------------------------------------
+class _ReceiptDialog extends StatelessWidget {
+  const _ReceiptDialog({required this.apt});
+
+  final AppointmentModel apt;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, String value, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: _sans(12, color: strong ? _text : _textVariant),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: _sans(
+              strong ? 14 : 12,
+              color: _text,
+              weight: strong ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+    final now = SpaClock.now();
+    return _Shell(
+      icon: Icons.receipt_long_outlined,
+      iconFilled: false,
+      maxWidth: 400,
+      title: 'Comprobante de atención',
+      subtitle: 'Vista previa • la impresión aún no está disponible',
+      body: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Luna Spa',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: _primary,
+                ),
+              ),
+              Text(
+                'Comprobante de atención',
+                textAlign: TextAlign.center,
+                style: _sans(12),
+              ),
+              Text(
+                'Emitido: ${DateFormat('dd/MM/yyyy HH:mm').format(now)}',
+                textAlign: TextAlign.center,
+                style: _sans(11),
+              ),
+              const Divider(height: 24, color: _border),
+              row('Cliente', apt.clientName),
+              row('Servicio', apt.serviceName),
+              row('Especialista', apt.workerName),
+              row(
+                'Fecha',
+                '${_dateLabel(apt.date)} • '
+                    '${timeRange(apt.time, apt.durationMinutes)}',
+              ),
+              row('Estado', apt.status),
+              const Divider(height: 20, color: _border),
+              for (final p in apt.payments)
+                row(
+                  '${DateFormat('dd/MM').format(p.date)} ${p.type} '
+                  '(${p.paymentMethod})'
+                  '${p.pendingValidation ? ' • por validar' : ''}',
+                  '${p.isRefund ? '−' : ''}${money.format(p.amount)}',
+                ),
+              if (apt.payments.isEmpty) row('Pagos', 'Sin pagos registrados'),
+              const Divider(height: 20, color: _border),
+              row('Total del servicio', money.format(apt.totalAmount)),
+              row('Pagado', money.format(apt.amountPaid)),
+              row('Saldo', money.format(apt.balanceDue), strong: true),
+              const SizedBox(height: 14),
+              Text(
+                'Gracias por su visita.',
+                textAlign: TextAlign.center,
+                style: _sans(12, color: _text),
+              ),
+            ],
+          ),
+        ),
+      ],
+      footer: [
+        _button(
+          'Cerrar',
+          _primary,
+          Colors.white,
+          () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }

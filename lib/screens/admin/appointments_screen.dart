@@ -699,7 +699,23 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: text(a.workerName)),
+                  Expanded(
+                    // Sin especialista tras un permiso aprobado.
+                    child: a.needsReassignment &&
+                            (a.status == 'Pendiente' ||
+                                a.status == 'Confirmada')
+                        ? Tooltip(
+                            message:
+                                'Permiso aprobado sin sustituta: asígnale '
+                                'otra especialista (Editar o Reagendar).',
+                            child: text(
+                              'Por reasignar',
+                              color: const Color(0xFFB91C1C),
+                              weight: FontWeight.w700,
+                            ),
+                          )
+                        : text(a.workerName),
+                  ),
                 ],
               ),
             ),

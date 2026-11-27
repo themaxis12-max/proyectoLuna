@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
+import '../../models/promotion_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/discard_guard.dart';
@@ -630,6 +631,207 @@ class _ClientsScreenState extends State<ClientsScreen> {
     );
   }
 
+  /// Paquetes del cliente con las sesiones que le quedan de cada servicio,
+  /// y el botón para venderle uno.
+  List<Widget> _packagesSection(
+    SpaDataService spa,
+    ClientModel c,
+    Widget Function(Widget child, {double alpha}) box,
+  ) {
+    final packages = spa.packagesOf(c.id);
+    final forSale = spa.promotions
+        .where((p) => p.isPackage && p.status == 'Activa')
+        .toList();
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Paquetes',
+              style: _sans(11, color: _P.text, weight: FontWeight.w600),
+            ),
+          ),
+          if (forSale.isNotEmpty)
+            TextButton.icon(
+              icon: const Icon(Icons.add_shopping_cart, size: 16),
+              label: const Text('Vender paquete'),
+              onPressed: () => _openSellPackage(spa, c, forSale),
+            ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      if (packages.isEmpty)
+        box(
+          alpha: 0.4,
+          Text(
+            forSale.isEmpty
+                ? 'Sin paquetes. Crea uno en Servicios → Promociones con el '
+                      'tipo "Paquete de servicios".'
+                : 'Este cliente no tiene paquetes.',
+            style: _sans(13),
+          ),
+        ),
+      for (final p in packages)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: _P.low),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.name,
+                      style: _sans(13, color: _P.text, weight: FontWeight.w600),
+                    ),
+                  ),
+                  Text(
+                    !p.active
+                        ? 'Anulado'
+                        : p.totalRemaining == 0
+                        ? 'Completado'
+                        : '${p.totalRemaining} sesión(es) disponibles',
+                    style: _caption(color: _P.primary),
+                  ),
+                ],
+              ),
+              Text(
+                'Vendido ${_date(p.soldAt)} · ${money.format(p.price)} '
+                '(${p.paymentMethod})',
+                style: _caption(),
+              ),
+              const SizedBox(height: 4),
+              for (final i in p.items)
+                Text(
+                  '• ${i.serviceName}: usadas ${i.used} de ${i.sessions}',
+                  style: _sans(12, color: _P.text),
+                ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  void _openSellPackage(
+    SpaDataService spa,
+    ClientModel c,
+    List<PromotionModel> forSale,
+  ) {
+    var promo = forSale.first;
+    var method = 'Tarjeta de débito';
+    final reference = TextEditingController();
+    String? error;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          title: Text('Vender paquete a ${c.name}'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<PromotionModel>(
+                  initialValue: promo,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Paquete'),
+                  items: [
+                    for (final p in forSale)
+                      DropdownMenuItem(
+                        value: p,
+                        child: Text(
+                          '${p.name} — ${money.format(p.finalPrice)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setModal(() => promo = v ?? promo),
+                ),
+                const SizedBox(height: 10),
+                Text('Incluye:', style: _caption()),
+                for (final s in promo.serviceNames)
+                  Text(
+                    '• $s × ${promo.sessionsFor(s)} sesión(es)',
+                    style: _sans(13, color: _P.text),
+                  ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: method,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Pago (se cobra completo al venderlo)',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Tarjeta de débito',
+                      child: Text('Tarjeta de débito'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Tarjeta Crédito',
+                      child: Text('Tarjeta Crédito'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Transferencia',
+                      child: Text('Transferencia Bancaria'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Efectivo Caja',
+                      child: Text('Efectivo Caja'),
+                    ),
+                  ],
+                  onChanged: (v) => method = v ?? method,
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reference,
+                  decoration: const InputDecoration(
+                    labelText: 'Referencia (opcional)',
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(error!, style: _sans(12, color: _P.error)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final problem = spa.sellPackage(
+                  client: c,
+                  promotion: promo,
+                  paymentMethod: method,
+                  reference: reference.text.trim(),
+                );
+                if (problem != null) {
+                  setModal(() => error = problem);
+                  return;
+                }
+                Navigator.of(ctx).pop();
+                _toast(
+                  'Paquete "${promo.name}" vendido a ${c.name} por '
+                  '${money.format(promo.finalPrice)}.',
+                );
+              },
+              child: Text('Cobrar ${money.format(promo.finalPrice)}'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(reference.dispose);
+  }
+
   Widget _drawerContent(BuildContext ctx, SpaDataService spa, ClientModel c) {
     final history = _history(spa, c);
     final notes = _notesOf(c);
@@ -795,6 +997,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
                   style: _sans(13, height: 1.54),
                 ),
               ),
+              const SizedBox(height: 18),
+              ..._packagesSection(spa, c, box),
               const SizedBox(height: 18),
               Row(
                 children: [

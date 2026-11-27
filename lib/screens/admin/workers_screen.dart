@@ -528,7 +528,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
           ),
           footer: [
             _button('Cancelar', () => Navigator.of(ctx).pop(), primary: false),
-            _button('Guardar Especialista', () {
+            _button('Guardar Especialista', () async {
               final n = name.text.trim();
               final r = role.text.trim();
               if (n.isEmpty || r.isEmpty) {
@@ -558,6 +558,14 @@ class _WorkersScreenState extends State<WorkersScreen> {
                 );
                 return;
               }
+              // Pasar de Activo a En pausa: avisa de sus citas próximas.
+              if (editing != null &&
+                  editing.isActive &&
+                  status == 'En pausa' &&
+                  !await _confirmPause(spa, editing)) {
+                return;
+              }
+              if (!ctx.mounted) return;
               if (editing == null) {
                 spa.addWorker(
                   WorkerModel(
@@ -924,10 +932,69 @@ class _WorkersScreenState extends State<WorkersScreen> {
     });
   }
 
-  void _toggleStatus(SpaDataService spa, WorkerModel w) {
+  Future<void> _toggleStatus(SpaDataService spa, WorkerModel w) async {
     final next = w.isActive ? 'En pausa' : 'Activo';
+    if (next == 'En pausa' && !await _confirmPause(spa, w)) return;
     spa.updateWorker(w.copyWith(status: next));
     _toast('${w.name} ahora está $next.');
+  }
+
+  /// Antes de pausar a una especialista avisa cuántas citas próximas tiene:
+  /// siguen a su nombre y habrá que reasignarlas o reagendarlas. Devuelve si
+  /// se confirma la pausa (sin citas próximas no pregunta).
+  Future<bool> _confirmPause(SpaDataService spa, WorkerModel w) async {
+    final upcoming = spa.upcomingFor(w.name);
+    if (upcoming.isEmpty) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('¿Pausar a ${w.name}?', style: _serif(18)),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tiene ${upcoming.length} cita(s) próxima(s). Al pausarla '
+                'siguen a su nombre: habrá que reasignarlas o reagendarlas.',
+                style: _sans(13, color: _P.text),
+              ),
+              const SizedBox(height: 12),
+              for (final a in upcoming.take(5))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    '• ${a.date.day}/${a.date.month} ${a.time} — '
+                    '${a.clientName} (${a.serviceName})',
+                    style: _sans(12, color: _P.textVariant),
+                  ),
+                ),
+              if (upcoming.length > 5)
+                Text(
+                  'y ${upcoming.length - 5} más.',
+                  style: _sans(12, color: _P.textVariant),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF92400E),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Pausar de todos modos'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
   }
 
   // ---- Construcción -------------------------------------------------------

@@ -326,7 +326,9 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                   const SizedBox(height: 8),
                   if (options.isEmpty)
                     Text(
-                      'No hay especialistas activos libres para estas citas. Reagéndalas antes de aprobar el permiso.',
+                      'No hay especialistas activos libres para estas citas. '
+                      'Puedes aprobar el permiso y dejarlas "por reasignar" '
+                      'para asignarles especialista después.',
                       style: _sans(13, color: _P.red),
                     ),
                   for (final w in options)
@@ -423,6 +425,28 @@ class _ScheduleRequestsScreenState extends State<ScheduleRequestsScreen> {
                           'Cancelar',
                           style: _sans(11, weight: FontWeight.w500),
                         ),
+                      ),
+                      // Sin sustituta: el permiso se aprueba y las citas
+                      // quedan marcadas para reasignarlas después.
+                      _Button(
+                        icon: Icons.person_search_outlined,
+                        label: 'Aprobar sin sustituta',
+                        outlined: true,
+                        onTap: () {
+                          final note = noteCtrl.text.trim();
+                          final rejected = spa.approveScheduleRequest(
+                            req.id,
+                            adminResponse: note.isEmpty
+                                ? 'Autorizado por Dirección. Las citas quedan por reasignar.'
+                                : note,
+                          );
+                          Navigator.of(ctx).pop();
+                          _snack(
+                            rejected ??
+                                'Solicitud aprobada. ${conflicts.length} cita(s) '
+                                    'quedaron por reasignar (aparecen en Inicio).',
+                          );
+                        },
                       ),
                       _Button(
                         icon: Icons.check_circle_outline,

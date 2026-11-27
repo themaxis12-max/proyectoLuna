@@ -1,5 +1,6 @@
 import '../models/appointment_model.dart';
 import '../models/client_model.dart';
+import '../models/client_package_model.dart';
 import '../models/payment_model.dart';
 import '../models/promotion_model.dart';
 import '../models/schedule_request_model.dart';
@@ -32,6 +33,7 @@ class SpaSnapshot {
     this.cabins = const [],
     this.categories = const [],
     this.staffAccounts = const [],
+    this.packages = const [],
   });
 
   final List<ClientModel> clients;
@@ -51,6 +53,9 @@ class SpaSnapshot {
   /// Cuentas de acceso con rol de especialista (solo las ve la
   /// administración), para vincularlas a una ficha de trabajador.
   final List<StaffAccount> staffAccounts;
+
+  /// Paquetes de servicios vendidos a clientes (solo administración).
+  final List<ClientPackageModel> packages;
 }
 
 /// Cuenta de acceso (perfil de Supabase) que se puede vincular a una ficha
@@ -153,10 +158,26 @@ abstract class SpaRepository {
 
   Future<void> registerPayment(PaymentModel payment);
 
+  /// La administración confirma (el efectivo llegó) o rechaza un cobro que
+  /// quedó por validar.
+  Future<void> resolveCashPayment(String paymentId, {required bool approve});
+
+  /// Vende la promoción tipo paquete [promotionId] al cliente.
+  Future<void> sellPackage({
+    required String id,
+    required String clientId,
+    required String promotionId,
+    required String method,
+    String? reference,
+  });
+
+  /// La cita usa una sesión del paquete [packageId] (null: la libera).
+  Future<void> setAppointmentPackage(String appointmentId, String? packageId);
+
   Future<void> createScheduleRequest(ScheduleRequestModel request);
 
-  /// Aprueba o rechaza. Al aprobar con [replacementWorkerId], las citas
-  /// [reassignedAppointmentIds] pasan a la sustituta.
+  /// Aprueba o rechaza. Al aprobar, las citas [reassignedAppointmentIds]
+  /// pasan a [replacementWorkerId]; sin sustituta quedan "por reasignar".
   Future<void> resolveScheduleRequest({
     required String id,
     required bool approved,
@@ -165,10 +186,12 @@ abstract class SpaRepository {
     List<String> reassignedAppointmentIds = const [],
   });
 
-  /// Guarda la promoción y los servicios que incluye (por id).
+  /// Guarda la promoción y los servicios que incluye (por id), con las
+  /// sesiones de cada uno en el mismo orden.
   Future<void> savePromotion(
     PromotionModel promotion, {
     required List<String> serviceIds,
+    List<int>? sessions,
   });
 
   Future<void> addStaffPayment(

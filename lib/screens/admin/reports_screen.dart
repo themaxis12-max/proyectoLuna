@@ -364,7 +364,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       });
     // Totales de caja del periodo (reglas en CashSummary, con pruebas).
     final staff = spa.staffPayments.where((p) => inPeriod(p.date)).toList();
-    final summary = CashSummary.of(all, staff);
+    final summary = CashSummary.of(
+      all,
+      staff,
+      packageSales: spa.packages.where((p) => inPeriod(p.soldAt)),
+    );
     final finished = summary.finished;
     final pending = summary.pending;
     final cancelled = summary.cancelled;
@@ -517,6 +521,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       card,
                       transfer,
                       income,
+                      summary.toValidate,
                     ),
                     const SizedBox(height: 14),
                     _result(grid, twoCols, income, expenses),
@@ -910,6 +915,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     double card,
     double transfer,
     double income,
+    double toValidate,
   ) {
     Widget method(IconData icon, Color bg, Color fg, String label, double v) =>
         Container(
@@ -1103,6 +1109,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   'El importe total de las citas no equivale necesariamente al dinero recibido en caja.',
                               style: _caption(),
                             ),
+                            if (toValidate > 0)
+                              TextSpan(
+                                text:
+                                    ' Además hay ${money.format(toValidate)} '
+                                    'en efectivo cobrado por especialistas que '
+                                    'falta confirmar (no se cuenta en caja).',
+                                style: _caption().copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF92400E),
+                                ),
+                              ),
                           ],
                         ),
                       ),

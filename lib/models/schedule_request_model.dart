@@ -6,7 +6,8 @@ class ScheduleRequestModel {
   final String workerRole;
   final DateTime requestDate;
   final String timeSlot; // e.g. "14:00 - 18:00"
-  final String reasonCategory; // 'Cita médica especialista', 'Asunto personal urgente', 'Capacitación externa'
+  final String
+  reasonCategory; // 'Cita médica especialista', 'Asunto personal urgente', 'Capacitación externa'
   final String justification;
   final String status; // 'Pendiente', 'Aprobada', 'Rechazada'
   final bool hasConflict;
@@ -92,9 +93,12 @@ class ScheduleRequestModel {
       justification: justification ?? this.justification,
       status: status ?? this.status,
       hasConflict: hasConflict ?? this.hasConflict,
-      conflictingAppointmentId: conflictingAppointmentId ?? this.conflictingAppointmentId,
-      conflictingClientName: conflictingClientName ?? this.conflictingClientName,
-      conflictingServiceName: conflictingServiceName ?? this.conflictingServiceName,
+      conflictingAppointmentId:
+          conflictingAppointmentId ?? this.conflictingAppointmentId,
+      conflictingClientName:
+          conflictingClientName ?? this.conflictingClientName,
+      conflictingServiceName:
+          conflictingServiceName ?? this.conflictingServiceName,
       reassignedWorkerName: reassignedWorkerName ?? this.reassignedWorkerName,
       endDate: endDate ?? this.endDate,
       createdAt: createdAt ?? this.createdAt,

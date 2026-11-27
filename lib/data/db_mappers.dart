@@ -10,6 +10,7 @@ import '../core/utils/spa_clock.dart';
 import '../models/appointment_model.dart';
 import '../models/appointment_status.dart';
 import '../models/client_model.dart';
+import '../models/client_package_model.dart';
 import '../models/payment_model.dart';
 import '../models/promotion_model.dart';
 import '../models/schedule_request_model.dart';
@@ -363,6 +364,7 @@ PaymentModel paymentFromRow(Row p, {bool coversTotal = false}) => PaymentModel(
   date: fromDbTimestamp(p['fecha_pago'] as String),
   receiptNumber: _text(p['referencia']),
   notes: _textOrNull(p['notas']),
+  pendingValidation: p['estado'] == 'por_validar',
 );
 
 /// Fila de `citas` con `clientes`, `cabinas`, `pagos` y
@@ -428,6 +430,8 @@ AppointmentModel appointmentFromRow(Row r) {
     finishedAt: finishedAt == null
         ? null
         : hmOfDate(fromDbTimestamp(finishedAt)),
+    needsReassignment: r['por_reasignar'] == true,
+    packageId: _one(r['paquete_consumos'])?['paquete_id'] as String?,
   );
 }
 
@@ -472,7 +476,41 @@ PromotionModel promotionFromRow(Row r) => PromotionModel(
   endDate: DateTime.parse(r['vigente_hasta'] as String),
   status: promotionStatusFromDb(_text(r['estado'])),
   conditions: _text(r['condiciones']),
+  sessions: {
+    for (final ps in _many(r['promocion_servicios']))
+      if (_one(ps['servicios'])?['nombre'] case final String name)
+        name: (ps['sesiones'] as num?)?.toInt() ?? 1,
+  },
 );
+
+/// Fila de `paquetes_cliente` con `paquete_cliente_servicios(servicio_id,
+/// sesiones, servicios(nombre))` y `paquete_consumos(servicio_id)`.
+ClientPackageModel clientPackageFromRow(Row r) {
+  final used = <String, int>{};
+  for (final c in _many(r['paquete_consumos'])) {
+    final id = c['servicio_id'] as String;
+    used[id] = (used[id] ?? 0) + 1;
+  }
+  return ClientPackageModel(
+    id: r['id'] as String,
+    clientId: r['cliente_id'] as String,
+    promotionId: r['promocion_id'] as String?,
+    name: _text(r['nombre']),
+    price: _num(r['precio']),
+    paymentMethod: paymentMethodFromDb(_text(r['metodo'])),
+    soldAt: fromDbTimestamp(r['vendido_en'] as String),
+    active: r['estado'] != 'anulado',
+    items: [
+      for (final s in _many(r['paquete_cliente_servicios']))
+        PackageItem(
+          serviceId: s['servicio_id'] as String,
+          serviceName: _text(_one(s['servicios'])?['nombre']),
+          sessions: (s['sesiones'] as num).toInt(),
+          used: used[s['servicio_id']] ?? 0,
+        ),
+    ],
+  );
+}
 
 String _date(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'
@@ -494,9 +532,16 @@ Row promotionToRow(PromotionModel p) => {
 
 /// Parámetros de `guardar_promocion`: la fila de [promotionToRow] con
 /// prefijo `p_`, más sus servicios.
-Row promotionParams(PromotionModel p, {required List<String> serviceIds}) => {
+/// Parámetros de `guardar_promocion`. [sessions] va en el mismo orden que
+/// [serviceIds] (sesiones de cada servicio en un paquete).
+Row promotionParams(
+  PromotionModel p, {
+  required List<String> serviceIds,
+  List<int>? sessions,
+}) => {
   for (final e in promotionToRow(p).entries) 'p_${e.key}': e.value,
   'p_servicios': serviceIds,
+  'p_sesiones': ?sessions,
 };
 
 /// Fila de `pagos_personal` con `trabajadores(nombre)`.

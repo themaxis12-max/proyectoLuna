@@ -176,9 +176,9 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
     }
 
     final user = auth.currentUser;
-    final workerName = user?.name ?? '';
     // La ficha de trabajador local enlaza la solicitud (id, foto y cargo).
-    final worker = spa.workers.where((w) => w.name == workerName).firstOrNull;
+    final worker = spa.workerForUser(id: user?.id, name: user?.name);
+    final workerName = worker?.name ?? user?.name ?? '';
 
     var request = ScheduleRequestModel(
       id: newId(),
@@ -235,10 +235,18 @@ class _WorkerRequestScreenState extends State<WorkerRequestScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final spa = context.watch<SpaDataService>();
-    final workerName = auth.currentUser?.name ?? '';
+    final user = auth.currentUser;
+    final worker = spa.workerForUser(id: user?.id, name: user?.name);
+    final workerName = worker?.name ?? user?.name ?? '';
 
+    // Por la ficha cuando se conoce: un cambio de nombre no oculta las
+    // solicitudes.
     final mine = spa.scheduleRequests
-        .where((r) => r.workerName == workerName)
+        .where(
+          (r) => worker != null
+              ? r.workerId == worker.id
+              : r.workerName == workerName,
+        )
         .toList();
     final year = SpaClock.now().year;
     final usedDays = mine

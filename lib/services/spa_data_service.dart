@@ -219,15 +219,38 @@ class SpaDataService extends ChangeNotifier {
   WorkerModel? workerForProfile(String profileId) =>
       _workers.where((w) => w.profileId == profileId).firstOrNull;
 
+  /// Ficha de la especialista con sesión: primero por su cuenta (sigue
+  /// sirviendo si la administración le cambia el nombre) y, sin cuenta
+  /// vinculada, por nombre.
+  /// La búsqueda por nombre ignora las fichas vinculadas a otra cuenta.
+  WorkerModel? workerForUser({required String? id, required String? name}) =>
+      (id == null ? null : workerForProfile(id)) ??
+      _workers.where((w) => w.profileId == null && w.name == name).firstOrNull;
+
+  /// Cambios locales hechos desde que arrancó la app.
+  int _localEdits = 0;
+
+  /// Guardados encolados que aún no terminan.
+  int _unsaved = 0;
+
   /// Trae de nuevo todos los datos visibles para la cuenta con sesión.
   Future<void> load() async {
     final repo = _repo;
     if (repo == null) return;
     _loading = true;
     notifyListeners();
+    final editsAtStart = _localEdits;
+    final savingAtStart = _unsaved > 0;
     try {
       final s = await repo.loadAll();
       if (!identical(repo, _repo)) return; // la sesión cambió mientras tanto
+      // Un cambio que aún se estaba guardando, o que se hizo durante la
+      // descarga, puede no venir en esta foto: aplicarla lo borraría de la
+      // pantalla. Se vuelve a cargar cuando terminen los guardados.
+      if (savingAtStart || _unsaved > 0 || _localEdits != editsAtStart) {
+        _scheduleRefresh();
+        return;
+      }
       _clients = [...s.clients];
       _services = [...s.services];
       _workers = [...s.workers];
@@ -253,14 +276,22 @@ class SpaDataService extends ChangeNotifier {
   Future<void> _persist(Future<void> Function(SpaRepository repo) op) {
     final repo = _repo;
     if (repo == null) return Future.value();
+    _localEdits++;
+    _unsaved++;
     return _pending = _pending.then((_) async {
-      if (!identical(repo, _repo)) return;
+      var failed = false;
       try {
+        if (!identical(repo, _repo)) return;
         await op(repo);
       } catch (e) {
         _syncError = 'No se guardó el cambio: ${describeError(e)}';
-        await load();
+        failed = true;
+      } finally {
+        _unsaved--;
       }
+      // Si quedan guardados en cola, load lo pospone hasta que terminen
+      // para no borrar de la pantalla esos cambios.
+      if (failed) await load();
     });
   }
 
@@ -553,6 +584,28 @@ class SpaDataService extends ChangeNotifier {
     'Confirmada': {'Pendiente', 'En curso'},
     'En curso': {'Finalizada'},
   };
+
+  /// Estados que el formulario ofrece para una cita en [current] (null si es
+  /// nueva), con las mismas reglas que valida la base: una cita nueva nace
+  /// Pendiente o Confirmada y una cerrada ya no cambia de estado. Cancelar
+  /// no se ofrece: se hace con Cancelar cita, que registra el motivo.
+  static List<String> formStatusOptions(String? current) {
+    final allowed = switch (current) {
+      null => {'Confirmada', 'Pendiente'},
+      'Finalizada' || 'Cancelada' => {current},
+      _ => {current, ...?_transitions[current]},
+    };
+    return [
+      for (final s in const [
+        'Confirmada',
+        'En curso',
+        'Pendiente',
+        'Finalizada',
+        'Cancelada',
+      ])
+        if (allowed.contains(s)) s,
+    ];
+  }
 
   /// Indica si el rechazo de [changeStatus] se debe al saldo pendiente al
   /// finalizar (la pantalla ofrece entonces registrar el pago).

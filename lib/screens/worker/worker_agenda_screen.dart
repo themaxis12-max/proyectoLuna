@@ -322,8 +322,9 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final spa = context.watch<SpaDataService>();
-    final workerName = auth.currentUser?.name ?? '';
-    final worker = spa.workers.where((w) => w.name == workerName).firstOrNull;
+    final user = auth.currentUser;
+    final worker = spa.workerForUser(id: user?.id, name: user?.name);
+    final workerName = worker?.name ?? user?.name ?? '';
     final role = worker?.roleName ?? auth.currentUser?.roleDisplayName ?? '';
 
     final mine =
@@ -1697,7 +1698,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
   ];
 
   late final _amount = TextEditingController(
-    text: widget.apt.balanceDue.toStringAsFixed(0),
+    text: moneyInput(widget.apt.balanceDue),
   );
   String _method = _methods.first.$1;
 
@@ -1914,7 +1915,7 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
                       style: _sans(15, color: _P.text, weight: FontWeight.w700),
                       decoration: InputDecoration(
                         prefixText: '\$ ',
-                        hintText: 'Ej: 30000',
+                        hintText: 'Ej: 300',
                         isDense: true,
                         filled: true,
                         fillColor: _P.low,

@@ -38,13 +38,31 @@ String normalize(String s) {
   return buf.toString().toLowerCase();
 }
 
-/// Formato de montos en pesos: "$45.000".
-final money = NumberFormat(r'$#,##0', 'es');
+/// Montos en pesos mexicanos, con coma de miles y dos decimales:
+/// "$1,250.00".
+final money = NumberFormat.currency(
+  locale: 'es_MX',
+  symbol: r'$',
+  decimalDigits: 2,
+);
 
-/// Lee un monto escrito por la usuaria: "45.000" se lee como 45000.
-/// Cualquier carácter que no sea dígito se ignora; si queda vacío, 0.
-double parseMoney(String text) =>
-    double.tryParse(text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+/// Monto para un campo de texto: sin símbolo ni comas, con decimales solo
+/// si tiene centavos (1250 → "1250", 1250.5 → "1250.50").
+String moneyInput(double amount) => amount == amount.roundToDouble()
+    ? amount.toStringAsFixed(0)
+    : amount.toStringAsFixed(2);
+
+/// Solo los dígitos de [text]: "+52 (55) 1234" → "52551234". Así se
+/// comparan teléfonos escritos con distinto formato.
+String digitsOnly(String text) => text.replaceAll(RegExp(r'[^0-9]'), '');
+
+/// Lee un monto escrito por la usuaria, en formato mexicano: la coma separa
+/// miles y el punto los centavos ("$1,250.50" → 1250.5). Se ignora todo lo
+/// que no sea dígito o punto; si no se entiende, 0.
+double parseMoney(String text) {
+  final clean = text.replaceAll(RegExp(r'[^0-9.]'), '');
+  return double.tryParse(clean) ?? 0;
+}
 
 /// Minutos desde medianoche a "HH:mm" (pasada la medianoche vuelve a 00).
 String formatHm(int minutes) =>
@@ -79,7 +97,9 @@ String capFirst(String s) =>
 /// ("15 de enero de 2026" → "15 de Enero de 2026").
 String capWords(String s) => s
     .split(' ')
-    .map((w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+    .map(
+      (w) => w == 'de' || w.isEmpty ? w : w[0].toUpperCase() + w.substring(1),
+    )
     .join(' ');
 
 /// Iniciales (hasta dos) de un nombre: "Ana María Pérez" → "AM".

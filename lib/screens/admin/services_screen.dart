@@ -293,7 +293,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
       text: editing?.durationMinutes.toString() ?? '',
     );
     final price = TextEditingController(
-      text: editing?.price.toStringAsFixed(0) ?? '',
+      text: editing == null ? '' : moneyInput(editing.price),
     );
     // Categorías de la base (más las que ya usan los servicios). Una nueva se
     // crea en la base al guardar el servicio.
@@ -634,7 +634,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     final desc = TextEditingController(text: editing?.description ?? '');
     final conditions = TextEditingController(text: editing?.conditions ?? '');
     final discount = TextEditingController(
-      text: (editing?.savings ?? 15000).toStringAsFixed(0),
+      text: moneyInput(editing?.savings ?? 150),
     );
     var type = editing?.type ?? _promoTypes.first;
     var status = editing?.status ?? 'Activa';

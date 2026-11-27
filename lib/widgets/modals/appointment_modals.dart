@@ -398,7 +398,7 @@ class _PaymentDialog extends StatefulWidget {
 
 class _PaymentDialogState extends State<_PaymentDialog> {
   late final _amount = TextEditingController(
-    text: widget.apt.balanceDue.toStringAsFixed(0),
+    text: moneyInput(widget.apt.balanceDue),
   );
   final _reference = TextEditingController();
   String _method = 'POS Redelcom (Débito)';
@@ -488,7 +488,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             Expanded(child: _label('Monto a abonar (\$ CLP)')),
             InkWell(
               onTap: () => setState(
-                () => _amount.text = apt.balanceDue.toStringAsFixed(0),
+                () => _amount.text = moneyInput(apt.balanceDue),
               ),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 4),

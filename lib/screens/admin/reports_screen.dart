@@ -286,7 +286,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                               bg: _P.primary,
                               fg: Colors.white,
                               onTap: () {
-                                // "25.000" se lee como 25000.
+                                // "1,250.50" se lee como 1250.5.
                                 final amount = parseMoney(amountCtrl.text);
                                 final concept = conceptCtrl.text.trim();
                                 final messenger = ScaffoldMessenger.of(context);

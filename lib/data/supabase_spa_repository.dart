@@ -299,13 +299,17 @@ class SupabaseSpaRepository implements SpaRepository {
     String id,
     String status, {
     String? reason,
-  }) => _db
-      .from('citas')
-      .update({
-        'estado': appointmentStatusToDb(status),
-        'motivo_cancelacion': ?reason,
-      })
-      .eq('id', id);
+  }) =>
+      // Por función y no con UPDATE directo: la especialista no puede
+      // modificar citas por RLS y el UPDATE fallaría sin avisar (0 filas).
+      _db.rpc(
+        'cambiar_estado_cita',
+        params: {
+          'p_cita_id': id,
+          'p_estado': appointmentStatusToDb(status),
+          'p_motivo': reason,
+        },
+      );
 
   @override
   Future<void> startAppointment(String id) =>

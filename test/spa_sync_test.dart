@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luna_spa/data/spa_repository.dart';
 import 'package:luna_spa/models/appointment_model.dart';
@@ -145,6 +147,8 @@ Future<(SpaDataService, FakeRepository)> _connected() async {
 }
 
 void main() {
+  revisionTests();
+  revisionTests2();
   test('sin repositorio todo queda en memoria', () async {
     final spa = demoSpaData();
     expect(spa.isConnected, isFalse);
@@ -416,4 +420,121 @@ class _FailingLoad extends FakeRepository {
 
   @override
   Future<SpaSnapshot> loadAll() async => throw StateError('sin servidor');
+}
+
+/// Carga que espera a que la prueba la suelte, para simular una descarga
+/// lenta mientras la usuaria sigue trabajando.
+class _SlowLoad extends FakeRepository {
+  _SlowLoad(super.snapshot);
+
+  Completer<void>? gate;
+
+  @override
+  Future<SpaSnapshot> loadAll() async {
+    final old = snapshot;
+    await gate?.future;
+    loads++;
+    return old;
+  }
+}
+
+void revisionTests() {
+  test(
+    'una descarga vieja no borra un cambio hecho mientras llegaba',
+    () async {
+      final repo = _SlowLoad(_snapshotOf(demoSpaData()));
+      final spa = SpaDataService(repository: repo);
+      await spa.load();
+      repo.gate = Completer<void>();
+      final loading = spa.load();
+      final client = spa.clients.first.copyWith(id: 'nueva', name: 'Nueva');
+      spa.addClient(client);
+      repo.gate!.complete();
+      await loading;
+      expect(spa.clients.any((c) => c.id == 'nueva'), isTrue);
+      spa.dispose();
+    },
+  );
+
+  test('el formulario solo ofrece estados que la base acepta', () {
+    expect(SpaDataService.formStatusOptions(null), ['Confirmada', 'Pendiente']);
+    expect(SpaDataService.formStatusOptions('Pendiente'), [
+      'Confirmada',
+      'Pendiente',
+    ]);
+    expect(SpaDataService.formStatusOptions('Confirmada'), [
+      'Confirmada',
+      'En curso',
+      'Pendiente',
+    ]);
+    expect(SpaDataService.formStatusOptions('En curso'), [
+      'En curso',
+      'Finalizada',
+    ]);
+    expect(SpaDataService.formStatusOptions('Cancelada'), ['Cancelada']);
+    expect(SpaDataService.formStatusOptions('Finalizada'), ['Finalizada']);
+  });
+
+  test('la especialista se reconoce por su cuenta aunque cambie el nombre', () {
+    final spa = demoSpaData();
+    final w = spa.workers.first;
+    spa.updateWorker(w.copyWith(profileId: 'perfil-1', name: 'Nombre Nuevo'));
+    expect(
+      spa.workerForUser(id: 'perfil-1', name: w.name)?.name,
+      'Nombre Nuevo',
+    );
+    // Sin cuenta vinculada se busca por nombre.
+    final other = spa.workers[1];
+    expect(spa.workerForUser(id: 'otro', name: other.name)?.id, other.id);
+  });
+}
+
+/// Repositorio cuyos guardados esperan a que la prueba los suelte.
+class _SlowSave extends FakeRepository {
+  _SlowSave(super.snapshot);
+
+  Completer<void>? gate;
+
+  @override
+  Future<void> saveClient(ClientModel c) async {
+    await gate?.future;
+    return super.saveClient(c);
+  }
+}
+
+void revisionTests2() {
+  test(
+    'una descarga que empieza con un guardado en curso no se aplica',
+    () async {
+      final repo = _SlowSave(_snapshotOf(demoSpaData()));
+      final spa = SpaDataService(repository: repo);
+      await spa.load();
+      repo.gate = Completer<void>();
+      spa.addClient(spa.clients.first.copyWith(id: 'nueva', name: 'Nueva'));
+      await spa.load(); // el guardado sigue en curso
+      expect(spa.clients.any((c) => c.id == 'nueva'), isTrue);
+      repo.gate!.complete();
+      await spa.pendingWrites;
+      spa.dispose();
+    },
+  );
+
+  test('un fallo no borra los cambios que siguen en la cola', () async {
+    final (spa, repo) = await _connected();
+    repo.failNext = StateError('Conflicto');
+    spa.updateClient(spa.clients.first.copyWith(name: 'Rechazado'));
+    spa.addClient(spa.clients.first.copyWith(id: 'nueva', name: 'Nueva'));
+    await spa.pendingWrites;
+    expect(spa.clients.any((c) => c.id == 'nueva'), isTrue);
+    expect(spa.syncError, contains('Conflicto'));
+    spa.dispose();
+  });
+
+  test('por nombre no se toma la ficha vinculada a otra cuenta', () {
+    final spa = demoSpaData();
+    final w = spa.workers.first;
+    spa.updateWorker(w.copyWith(profileId: 'cuenta-x'));
+    expect(spa.workerForUser(id: 'cuenta-y', name: w.name), isNull);
+    expect(spa.workerForUser(id: 'cuenta-x', name: 'otro')?.id, w.id);
+  });
 }

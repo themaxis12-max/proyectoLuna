@@ -57,7 +57,9 @@ class WorkerHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final spaData = context.watch<SpaDataService>();
-    final workerName = auth.currentUser?.name ?? '';
+    final user = auth.currentUser;
+    final worker = spaData.workerForUser(id: user?.id, name: user?.name);
+    final workerName = worker?.name ?? user?.name ?? '';
 
     final now = SpaClock.now();
     final appointments =
@@ -71,9 +73,6 @@ class WorkerHomeScreen extends StatelessWidget {
             .toList()
           ..sort((a, b) => a.time.compareTo(b.time));
 
-    final worker = spaData.workers
-        .where((w) => w.name == workerName)
-        .firstOrNull;
     final specialty =
         worker?.roleName ?? auth.currentUser?.roleDisplayName ?? '';
 

@@ -413,7 +413,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         () {
                           final n = name.text.trim();
                           final p = phone.text.trim();
-                          final digits = p.replaceAll(RegExp(r'[^0-9]'), '');
+                          final digits = digitsOnly(p);
                           setModal(() {
                             nameError = n.length < 3;
                             phoneError = digits.length < 7;
@@ -428,10 +428,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                       .where(
                                         (c) =>
                                             c.id != editing?.id &&
-                                            c.phone.replaceAll(
-                                                  RegExp(r'[^0-9]'),
-                                                  '',
-                                                ) ==
+                                            digitsOnly(c.phone) ==
                                                 digits,
                                       )
                                       .firstOrNull;
@@ -904,14 +901,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
     final all = spa.clients;
     // Búsqueda sin distinguir tildes.
     final query = normalize(_search.trim());
-    final digits = query.replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = digitsOnly(query);
     final filtered = all.where((c) {
       if (_filter == 'active' && !_isActive(c)) return false;
       if (_filter == 'inactive' && _isActive(c)) return false;
       if (query.isEmpty) return true;
       return normalize(c.name).contains(query) ||
           (digits.isNotEmpty &&
-              c.phone.replaceAll(RegExp(r'[^0-9]'), '').contains(digits));
+              digitsOnly(c.phone).contains(digits));
     }).toList();
 
     final pages = filtered.isEmpty ? 1 : (filtered.length / _pageSize).ceil();

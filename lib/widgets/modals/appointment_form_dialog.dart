@@ -176,7 +176,16 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     super.dispose();
   }
 
-  double get _price => _service?.price ?? 0;
+  /// Precio de la cita: el acordado si se edita sin cambiar de servicio, o
+  /// el del catálogo.
+  double get _price {
+    final e = widget.editing;
+    final s = _service;
+    if (e != null && s != null && e.serviceName == s.name) {
+      return e.totalAmount;
+    }
+    return s?.price ?? 0;
+  }
 
   /// "19.500" se lee como 19500.
   double get _depositValue => parseMoney(_deposit.text);
@@ -212,14 +221,13 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
         _error('Por favor ingresa nombre y teléfono del nuevo cliente.');
         return;
       }
-      String digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
       final typedName = normalize(_name.text.trim());
-      final typedPhone = digits(_phone.text);
+      final typedPhone = digitsOnly(_phone.text);
       final existing = widget.spa.clients
           .where(
             (c) =>
                 normalize(c.name.trim()) == typedName ||
-                (typedPhone.length >= 7 && digits(c.phone) == typedPhone),
+                (typedPhone.length >= 7 && digitsOnly(c.phone) == typedPhone),
           )
           .firstOrNull;
       if (existing != null) {
@@ -262,7 +270,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       clientAvatar = c.avatarUrl;
     }
 
-    final total = service.price;
+    // Al editar sin cambiar de servicio se respeta el precio acordado,
+    // aunque el del catálogo haya cambiado después.
+    final total = _price;
     final paid = e?.amountPaid ?? 0;
     final deposit = _isEdit ? 0.0 : _depositValue;
     // Solo cuenta el anticipo si se marcó como recibido.
@@ -289,10 +299,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     // Como en el diseño, el anticipo del 30 % es solo sugerido: la
     // administradora puede confirmar con el monto acordado, incluso $0.
 
-    // Horario: una cita nueva o reactivada (su horario pudo ocuparse
-    // mientras estaba cancelada) siempre se valida, salvo que quede
-    // cancelada; una cita vigente, solo si cambió de bloque.
-    final isNewBlock = e == null || e.status == 'Cancelada';
+    // Horario: una cita nueva siempre se valida; una vigente, solo si
+    // cambió de bloque. (Una cancelada ya no se reactiva: el formulario no
+    // ofrece otro estado.)
+    final isNewBlock = e == null;
     final scheduleChanged =
         e == null ||
         e.time != _timeText ||
@@ -819,27 +829,37 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                         _picker(_endText, Icons.lock_clock, null, fill: _container),
                       ),
                     ]),
-                    const SizedBox(height: 16),
-                    _field(
-                      'Estado de Cita',
-                      _select<String>(
-                        value: _status,
-                        items: const [
-                          ('Confirmada', 'Confirmada'),
-                          ('En curso', 'En curso'),
-                          ('Pendiente', 'Pendiente'),
-                          ('Finalizada', 'Finalizada (Requiere saldo \$0)'),
-                          ('Cancelada', 'Cancelada'),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _status = v ?? _status),
+                    // Una cita nueva no elige estado: se agenda como
+                    // Confirmada y se cambia después, al editarla.
+                    if (_isEdit) ...[
+                      const SizedBox(height: 16),
+                      _field(
+                        'Estado de Cita',
+                        _select<String>(
+                          value: _status,
+                          // Solo los cambios que la base acepta desde el
+                          // estado actual de la cita.
+                          items: [
+                            for (final s in SpaDataService.formStatusOptions(
+                              widget.editing?.status,
+                            ))
+                              (
+                                s,
+                                s == 'Finalizada'
+                                    ? 'Finalizada (Requiere saldo \$0)'
+                                    : s,
+                              ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _status = v ?? _status),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Nota: Sólo las citas con saldo pendiente \$0 pueden marcarse como Finalizada.',
-                      style: _sans(10, weight: FontWeight.w600, spacing: 0.4),
-                    ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Nota: Sólo las citas con saldo pendiente \$0 pueden marcarse como Finalizada.',
+                        style: _sans(10, weight: FontWeight.w600, spacing: 0.4),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(14),

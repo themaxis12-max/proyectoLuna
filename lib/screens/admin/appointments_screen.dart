@@ -175,7 +175,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               const Icon(Icons.add, size: 20, color: Colors.white),
                               const SizedBox(width: 8),
                               Text(
-                                '+ Nueva cita',
+                                'Nueva cita',
                                 style: _sans(
                                   12,
                                   color: Colors.white,

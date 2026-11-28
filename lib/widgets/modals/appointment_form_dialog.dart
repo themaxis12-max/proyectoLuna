@@ -926,7 +926,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                     Text(
                                       _newClient
                                           ? 'Seleccionar cliente existente'
-                                          : '+ Registrar nuevo cliente',
+                                          : 'Registrar nuevo cliente',
                                       style: _sans(
                                         11,
                                         color: _primary,

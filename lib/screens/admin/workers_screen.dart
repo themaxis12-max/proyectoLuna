@@ -1108,7 +1108,7 @@ class _WorkersScreenState extends State<WorkersScreen> {
                           ),
                         ),
                         _button(
-                          '+ Registrar especialista',
+                          'Registrar especialista',
                           () => _openForm(spa),
                           icon: Icons.person_add_alt,
                         ),

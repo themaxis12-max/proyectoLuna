@@ -361,6 +361,13 @@ class SpaDataService extends ChangeNotifier {
       )
       .toList();
 
+  /// Promociones (no paquetes) que se pueden aplicar a una cita de
+  /// [serviceName] el día [date].
+  List<PromotionModel> applicablePromotionsFor(
+    String serviceName,
+    DateTime date,
+  ) => _promotions.where((p) => p.appliesTo(serviceName, date)).toList();
+
   /// Vende la promoción tipo paquete [promotion] al cliente [client]. El
   /// pago es por el total al venderlo. Devuelve null si se vendió, o el
   /// motivo.

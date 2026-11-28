@@ -8,6 +8,7 @@ import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../models/client_package_model.dart';
+import '../../models/promotion_model.dart';
 import '../../models/service_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
@@ -90,7 +91,30 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   /// Paquete del cliente del que la cita usa una sesión (null: se cobra).
   String? _packageId;
 
+  /// Promoción aplicada al precio (solo en citas nuevas y sin paquete: al
+  /// editar, el precio acordado ya la incluye).
+  String? _promoId;
+
   bool get _isEdit => widget.editing != null;
+
+  /// Promociones vigentes para el servicio y la fecha elegidos.
+  List<PromotionModel> get _promotions {
+    final s = _service;
+    if (_isEdit || s == null || _packageId != null) return const [];
+    return widget.spa.applicablePromotionsFor(s.name, _date);
+  }
+
+  PromotionModel? get _promo =>
+      _promotions.where((p) => p.id == _promoId).firstOrNull;
+
+  /// Si la promoción elegida ya no aplica (otro servicio, otra fecha o se
+  /// usó un paquete), se quita.
+  void _checkPromo() {
+    if (_promoId != null && _promo == null) {
+      _promoId = null;
+      if (!_isEdit) _resetDeposit();
+    }
+  }
 
   /// Paquetes del cliente con sesiones del servicio elegido (al editar,
   /// también el que la cita ya usa aunque se haya quedado sin sesiones).
@@ -224,6 +248,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     _depositReceived,
     _method,
     _packageId,
+    _promoId,
     for (final c in [_name, _phone, _email, _deposit, _reference, _notes])
       c.text,
   ].join('|');
@@ -249,7 +274,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
         e.packageId == null) {
       return e.totalAmount;
     }
-    return s?.price ?? 0;
+    final base = s?.price ?? 0;
+    return _promo?.priceFor(base) ?? base;
   }
 
   /// Duración de la cita: la agendada si se edita sin cambiar de servicio
@@ -406,7 +432,17 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
     if (created != null) spa.addClient(created);
     final typed = _notes.text.trim();
-    final notes = typed.isEmpty ? 'Sin observaciones adicionales.' : typed;
+    var notes = typed.isEmpty ? 'Sin observaciones adicionales.' : typed;
+    // La promoción queda anotada en la cita (en el detalle y en reportes).
+    final promo = _promo;
+    if (promo != null) {
+      final saved = service.price - total;
+      notes =
+          '[Promoción: ${promo.name}'
+          '${saved > 0 ? ', ahorro ${money.format(saved)}' : ''}'
+          '${promo.type == 'Beneficio adicional' && promo.description.trim().isNotEmpty ? ' — ${promo.description.trim()}' : ''}'
+          '] $notes';
+    }
     final messenger = ScaffoldMessenger.of(context);
     // Iniciar o finalizar desde el formulario registra la hora real si aún
     // no la tenía.
@@ -527,6 +563,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
             value: _packageId != null,
             onChanged: (v) => setState(() {
               _packageId = v == true ? options.first.id : null;
+              // Con paquete la cita no se cobra: no aplica una promoción.
+              _checkPromo();
               if (!_isEdit) _resetDeposit();
             }),
           ),
@@ -553,6 +591,61 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
               'Sin costo',
               style: _sans(12, color: _tertiary, weight: FontWeight.w700),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// Desplegable para aplicar una promoción vigente del servicio elegido.
+  Widget _promoPicker() {
+    final options = _promotions;
+    final base = _service?.price ?? 0;
+    String label(PromotionModel p) {
+      final price = p.priceFor(base);
+      return price < base
+          ? '${p.name} — ${money.format(price)} (antes ${money.format(base)})'
+          : '${p.name} — ${p.type}';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: _tertiaryFixed.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _tertiaryFixed),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.local_offer_outlined, size: 18, color: _tertiary),
+          const SizedBox(width: 8),
+          Text(
+            'Aplicar promoción:',
+            style: _sans(12, color: _text, weight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButton<String?>(
+              value: _promoId,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              style: _sans(12, color: _text, weight: FontWeight.w600),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Sin promoción'),
+                ),
+                for (final p in options)
+                  DropdownMenuItem<String?>(
+                    value: p.id,
+                    child: Text(label(p), overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) => setState(() {
+                _promoId = v;
+                _resetDeposit();
+              }),
+            ),
+          ),
         ],
       ),
     );
@@ -919,6 +1012,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                           onChanged: (v) => setState(() {
                             _service = v;
                             _checkPackage();
+                            _checkPromo();
                             if (!_isEdit) _resetDeposit();
                             // El especialista debe estar autorizado para el
                             // servicio recién elegido.
@@ -953,6 +1047,11 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                       const SizedBox(height: 10),
                       _packagePicker(),
                     ],
+                    // Promociones vigentes del servicio (citas nuevas).
+                    if (_promotions.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _promoPicker(),
+                    ],
                     const SizedBox(height: 16),
                     _row([
                       _field(
@@ -979,7 +1078,12 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                 DateUtils.addDaysToDate(today, 180),
                               ),
                             );
-                            if (picked != null) setState(() => _date = picked);
+                            if (picked != null) {
+                              setState(() {
+                                _date = picked;
+                                _checkPromo();
+                              });
+                            }
                           },
                         ),
                       ),

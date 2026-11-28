@@ -297,6 +297,72 @@ void main() {
     });
   });
 
+  group('Promociones en citas', () {
+    PromotionModel promo(
+      String type, {
+      List<String> services = const ['Masaje'],
+      double normal = 1000,
+      double finalPrice = 800,
+      String status = 'Activa',
+    }) => PromotionModel(
+      id: 'p-$type',
+      name: 'Promo $type',
+      description: 'Toalla caliente',
+      type: type,
+      serviceNames: services,
+      normalPrice: normal,
+      finalPrice: finalPrice,
+      startDate: DateTime(2026, 12, 1),
+      endDate: DateTime(2026, 12, 31),
+      status: status,
+    );
+
+    test('aplica solo al servicio incluido, vigente y no pausada', () {
+      final p = promo('Descuento %');
+      expect(p.appliesTo('Masaje', DateTime(2026, 12, 1, 18)), isTrue);
+      expect(p.appliesTo('Masaje', DateTime(2026, 12, 31)), isTrue);
+      expect(p.appliesTo('Masaje', DateTime(2027, 1, 1)), isFalse);
+      expect(p.appliesTo('Facial', DateTime(2026, 12, 10)), isFalse);
+      expect(
+        promo(
+          'Descuento %',
+          status: 'Pausada',
+        ).appliesTo('Masaje', DateTime(2026, 12, 10)),
+        isFalse,
+      );
+      expect(
+        promo(
+          PromotionModel.packageType,
+        ).appliesTo('Masaje', DateTime(2026, 12, 10)),
+        isFalse,
+      );
+    });
+
+    test('calcula el precio según el tipo', () {
+      // 20 % de descuento.
+      expect(promo('Descuento %').priceFor(500), 400);
+      // $200 fijos en una promo de un servicio.
+      expect(promo('Descuento fijo').priceFor(500), 300);
+      // $200 fijos repartidos entre dos servicios: le toca la mitad.
+      expect(
+        promo('Descuento fijo', services: ['Masaje', 'Facial']).priceFor(500),
+        400,
+      );
+      // El beneficio no cambia el precio; nunca baja de 0.
+      expect(promo('Beneficio adicional').priceFor(500), 500);
+      expect(promo('Descuento fijo', finalPrice: 0).priceFor(500), 0);
+    });
+
+    test('el servicio lista solo las promociones aplicables', () {
+      final spa = demoSpaData();
+      final service = spa.services.first;
+      final date = DateTime(2026, 12, 10);
+      final list = spa.applicablePromotionsFor(service.name, date);
+      expect(list.every((p) => p.appliesTo(service.name, date)), isTrue);
+      expect(list.any((p) => p.isPackage), isFalse);
+    });
+  });
+
   group('Diseño', () {
     test('letra mínima: 12 px en texto y 11 px en etiquetas', () {
       expect(readableSize(8), 12);

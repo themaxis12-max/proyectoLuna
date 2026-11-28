@@ -3,6 +3,7 @@ class PromotionModel {
   final String id;
   final String name;
   final String description;
+
   /// 'Paquete de servicios' | 'Descuento %' | 'Descuento fijo' |
   /// 'Beneficio adicional'.
   final String type;
@@ -42,6 +43,45 @@ class PromotionModel {
   int sessionsFor(String serviceName) {
     final n = sessions[serviceName] ?? 1;
     return n < 1 ? 1 : n;
+  }
+
+  /// Se puede aplicar a una cita de [serviceName] el día [date]: no es
+  /// paquete (esos se venden aparte), incluye el servicio, no está pausada
+  /// ni finalizada y la fecha cae dentro de la vigencia.
+  bool appliesTo(String serviceName, DateTime date) {
+    if (isPackage || status == 'Pausada' || status == 'Finalizada') {
+      return false;
+    }
+    if (!serviceNames.contains(serviceName)) return false;
+    final day = DateTime(date.year, date.month, date.day);
+    final from = DateTime(startDate.year, startDate.month, startDate.day);
+    final to = DateTime(endDate.year, endDate.month, endDate.day);
+    return !day.isBefore(from) && !day.isAfter(to);
+  }
+
+  /// Precio de un servicio de [servicePrice] con esta promoción.
+  ///
+  /// - Descuento %: el mismo porcentaje de la promoción.
+  /// - Descuento fijo: el ahorro completo si la promoción es de un solo
+  ///   servicio; si incluye varios, la parte que le toca según su precio.
+  /// - Beneficio adicional: el precio no cambia (el beneficio va en notas).
+  /// El ahorro se redondea al peso y el precio no baja de 0.
+  double priceFor(double servicePrice) {
+    if (servicePrice <= 0 || normalPrice <= 0) return servicePrice;
+    final double off;
+    switch (type) {
+      case 'Descuento %':
+        off = servicePrice * savings / normalPrice;
+      case 'Descuento fijo':
+        off = serviceNames.length == 1
+            ? savings
+            : savings * servicePrice / normalPrice;
+      default:
+        off = 0;
+    }
+    return (servicePrice - off.roundToDouble())
+        .clamp(0, servicePrice)
+        .toDouble();
   }
 
   double get savings => (normalPrice - finalPrice).clamp(0, normalPrice);

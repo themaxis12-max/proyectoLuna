@@ -30,9 +30,7 @@ void main() async {
       defaultValue: 'sb_publishable_SKaJU9Z9eMisxvUN1eMCig_Zqu1ET-8',
     ),
     // La sesión se guarda cifrada, no en texto plano.
-    authOptions: FlutterAuthClientOptions(
-      localStorage: SecureSessionStorage(),
-    ),
+    authOptions: FlutterAuthClientOptions(localStorage: SecureSessionStorage()),
   );
   runApp(const LunaSpaApp());
 }

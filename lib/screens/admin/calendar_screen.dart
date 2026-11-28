@@ -672,7 +672,7 @@ class _AptCard extends StatelessWidget {
                   Flexible(child: _StatusTag(apt.status)),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 apt.clientName,
                 maxLines: 1,
@@ -690,6 +690,7 @@ class _AptCard extends StatelessWidget {
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
@@ -701,6 +702,7 @@ class _AptCard extends StatelessWidget {
                       style: _sans(7, color: _P.textSoft),
                     ),
                   ),
+                  const SizedBox(width: 4),
                   _StatusTag(apt.status),
                 ],
               ),
@@ -710,7 +712,6 @@ class _AptCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: _sans(10, weight: FontWeight.w700),
               ),
-              const SizedBox(height: 4),
               Row(
                 children: [
                   Expanded(
@@ -746,7 +747,7 @@ class _AptCard extends StatelessWidget {
             ],
           ),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+            padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
             decoration: BoxDecoration(
               color: apt.status == 'En curso' ? _P.pinkSoft : null,
               border: Border(left: BorderSide(color: accent, width: 3)),
@@ -894,7 +895,7 @@ class _WeeklyView extends StatelessWidget {
             final n = aptsFor(w, i).length + blocksFor(w, i).length;
             if (n > most) most = n;
           }
-          final needed = 16.0 + most * 80 + (most > 1 ? (most - 1) * 6 : 0);
+          final needed = 16.0 + most * 88 + (most > 1 ? (most - 1) * 6 : 0);
           return needed > _rowH ? needed : _rowH;
         }(),
     };
@@ -1263,7 +1264,7 @@ class _DailyView extends StatelessWidget {
                     (m, l) => l.length > m ? l.length : m,
                   );
                   return Container(
-                    height: 80.0 * slots,
+                    height: 96.0 * slots,
                     decoration: const BoxDecoration(
                       border: Border(bottom: BorderSide(color: _P.line)),
                     ),

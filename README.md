@@ -93,12 +93,8 @@ supabase functions deploy restablecer-contrasena-trabajador --project-ref qrqsun
 
 ## Estado
 
-**Listo:** operación completa guardada en Supabase, permisos por rol, sincronización entre computadoras, cuentas de especialista desde la app, hora del spa, sesión cifrada y 124 pruebas automatizadas.
+**Listo:** operación completa guardada en Supabase, permisos por rol, sincronización entre computadoras, cuentas de especialista desde la app (con cambio de contraseña obligatorio al entrar), hora del spa, sesión cifrada, las reglas y los ajustes visuales acordados por el equipo (cobros por validar, reembolsos, paquetes con sesiones, promociones al agendar, permisos sin sustituta, letra mínima, uso con teclado, contraste) y 142 pruebas automatizadas. `GUIA_PROYECTO.md` describe todo con más detalle.
 
-**Pendiente:**
-
-- Ajustes visuales acordados por el equipo (teclado, tamaño de letra, contraste, textos del login, vista previa del comprobante).
-- Reglas del negocio por decidir (cobros de la especialista, nombres repetidos, días de permiso, entre otras).
-- Después de la aprobación: instalador de Windows, carga de datos reales y limpieza de los de prueba, respaldos automáticos y decisión del plan de Supabase.
+**Pendiente:** validación del equipo, los profesores y la dueña; después, instalador de Windows, carga de datos reales y limpieza de los de prueba, cuenta de administración real, respaldos automáticos y decisión del plan de Supabase.
 
 Notas del plan gratuito de Supabase: no tiene respaldos automáticos y el proyecto se pausa tras 7 días sin uso (se reactiva desde el panel).

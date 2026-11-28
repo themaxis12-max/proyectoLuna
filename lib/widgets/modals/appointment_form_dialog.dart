@@ -10,6 +10,8 @@ import '../../models/service_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
 import '../discard_guard.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Formulario "Nueva cita de atención" / "Editar cita" del diseño Stitch
 /// aprobado (pantalla Gestión de Citas).
@@ -44,7 +46,7 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,

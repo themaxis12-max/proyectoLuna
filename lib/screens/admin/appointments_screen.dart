@@ -8,6 +8,8 @@ import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_form_dialog.dart';
 import '../../widgets/modals/appointment_modals.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Gestión de Citas - Luna Spa").
 abstract final class _P {
@@ -33,7 +35,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,

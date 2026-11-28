@@ -6,6 +6,9 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/pressable.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 10;
 
 /// Colores específicos de la pantalla de inicio (diseño Stitch).
 class _LoginPalette {
@@ -31,7 +34,7 @@ TextStyle _serif({
   FontWeight weight = FontWeight.w500,
   Color color = _LoginPalette.text,
 }) => GoogleFonts.playfairDisplay(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   fontWeight: weight,
   color: color,
 );
@@ -43,7 +46,7 @@ TextStyle _sans({
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   fontWeight: weight,
   color: color,
   letterSpacing: spacing,
@@ -472,7 +475,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     );
   }
-
 }
 
 // =============================================================================
@@ -498,7 +500,8 @@ class _BrandHeader extends StatelessWidget {
 
     return Column(
       children: [
-        // "● ESCRITORIO V2.6 • CONEXIÓN LOCAL SEGURA • 🔒 TLS 1.3"
+        // Antes decía "ESCRITORIO V2.6 • CONEXIÓN LOCAL SEGURA • TLS 1.3":
+        // datos de adorno que no eran reales.
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
@@ -517,31 +520,19 @@ class _BrandHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 5),
-              Text(
-                'ESCRITORIO V2.6 • CONEXIÓN LOCAL SEGURA',
-                style: _sans(
-                  size: 8.5,
-                  weight: FontWeight.w500,
-                  color: _LoginPalette.text,
-                  spacing: 0.3,
+              Flexible(
+                child: Text(
+                  'SISTEMA DE GESTIÓN DEL SPA',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _sans(
+                    size: 8.5,
+                    weight: FontWeight.w500,
+                    color: _LoginPalette.text,
+                    spacing: 0.3,
+                  ),
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                width: 3,
-                height: 3,
-                decoration: const BoxDecoration(
-                  color: Colors.black26,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const Icon(
-                Icons.lock_outline,
-                size: 9,
-                color: _LoginPalette.textSoft,
-              ),
-              const SizedBox(width: 3),
-              Text('TLS 1.3', style: _sans(size: 8.5)),
             ],
           ),
         ),
@@ -671,16 +662,6 @@ class _RoleSelection extends StatelessWidget {
       role: _LoginRole.therapist,
       onTap: () => onSelect(_LoginRole.therapist),
     );
-    final adminCardRow = _RoleCard(
-      role: _LoginRole.admin,
-      expand: true,
-      onTap: () => onSelect(_LoginRole.admin),
-    );
-    final therapistCardRow = _RoleCard(
-      role: _LoginRole.therapist,
-      expand: true,
-      onTap: () => onSelect(_LoginRole.therapist),
-    );
 
     return Column(
       children: [
@@ -721,15 +702,17 @@ class _RoleSelection extends StatelessWidget {
                 ],
               );
             }
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: adminCardRow),
-                  const SizedBox(width: 16),
-                  Expanded(child: therapistCardRow),
-                ],
-              ),
+            // Cada tarjeta mide lo que su contenido necesita. Antes se
+            // igualaban con IntrinsicHeight, que calcula la altura por
+            // adelantado: en Chrome las letras miden unos píxeles más y el
+            // botón se desbordaba ("BOTTOM OVERFLOWED").
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: adminCard),
+                const SizedBox(width: 16),
+                Expanded(child: therapistCard),
+              ],
             );
           },
         ),
@@ -743,9 +726,12 @@ class _RoleSelection extends StatelessWidget {
               color: _LoginPalette.textSoft,
             ),
             const SizedBox(width: 5),
-            Text(
-              'Haz clic en tu perfil para cargar las credenciales autenticadas del turno.',
-              style: _sans(size: 9, color: _LoginPalette.textSoft),
+            Flexible(
+              child: Text(
+                'Haz clic en tu perfil (o usa Tab y Enter) para iniciar sesión.',
+                textAlign: TextAlign.center,
+                style: _sans(size: 9, color: _LoginPalette.textSoft),
+              ),
             ),
           ],
         ),
@@ -755,16 +741,10 @@ class _RoleSelection extends StatelessWidget {
 }
 
 class _RoleCard extends StatefulWidget {
-  const _RoleCard({
-    required this.role,
-    required this.onTap,
-    this.expand = false,
-  });
+  const _RoleCard({required this.role, required this.onTap});
 
   final _LoginRole role;
 
-  /// Cuando es true (vista en fila) el botón se alinea al fondo de la tarjeta.
-  final bool expand;
   final VoidCallback onTap;
 
   @override
@@ -794,197 +774,198 @@ class _RoleCardState extends State<_RoleCard> {
             (Icons.chat_bubble_outline, 'Mis Solicitudes'),
           ];
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _hover ? 1.035 : 1.0,
+    // Con ratón o teclado (Tab + Enter); el foco muestra el mismo efecto
+    // que pasar el ratón encima.
+    return Pressable(
+      onTap: widget.onTap,
+      semanticLabel: isAdmin
+          ? 'Ingresar como administradora'
+          : 'Ingresar como especialista',
+      borderRadius: BorderRadius.circular(10),
+      onHighlight: (v) => setState(() => _hover = v),
+      child: AnimatedScale(
+        scale: _hover ? 1.035 : 1.0,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
           duration: duration,
-          curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: duration,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: _LoginPalette.slate.withValues(
-                    alpha: _hover ? 0.16 : 0.05,
-                  ),
-                  blurRadius: _hover ? 28 : 10,
-                  offset: Offset(0, _hover ? 12 : 3),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: _LoginPalette.slate.withValues(
+                  alpha: _hover ? 0.16 : 0.05,
                 ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Barra superior en degradado
-                AnimatedContainer(
-                  duration: duration,
-                  height: _hover ? 5 : 4,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isAdmin
-                          ? [_LoginPalette.slate, _LoginPalette.rose]
-                          : [_LoginPalette.rose, _LoginPalette.olive],
-                    ),
+                blurRadius: _hover ? 28 : 10,
+                offset: Offset(0, _hover ? 12 : 3),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Barra superior en degradado
+              AnimatedContainer(
+                duration: duration,
+                height: _hover ? 5 : 4,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isAdmin
+                        ? [_LoginPalette.slate, _LoginPalette.rose]
+                        : [_LoginPalette.rose, _LoginPalette.olive],
                   ),
                 ),
-                Flexible(
-                  fit: widget.expand ? FlexFit.tight : FlexFit.loose,
-                  flex: widget.expand ? 1 : 0,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            AnimatedContainer(
-                              duration: duration,
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: _hover ? accent : softBg,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                isAdmin
-                                    ? Icons.admin_panel_settings_outlined
-                                    : Icons.self_improvement,
-                                size: 18,
-                                color: _hover ? Colors.white : accent,
+              ),
+              Flexible(
+                fit: FlexFit.loose,
+                flex: 0,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          AnimatedContainer(
+                            duration: duration,
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: _hover ? accent : softBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              isAdmin
+                                  ? Icons.admin_panel_settings_outlined
+                                  : Icons.self_improvement,
+                              size: 18,
+                              color: _hover ? Colors.white : accent,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: softBg,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              isAdmin
+                                  ? 'Nivel Directivo'
+                                  : 'Personal Asistencial',
+                              style: _sans(
+                                size: 8.5,
+                                weight: FontWeight.w600,
+                                color: accent,
                               ),
                             ),
-                            const Spacer(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      AnimatedDefaultTextStyle(
+                        duration: duration,
+                        style: _serif(
+                          size: 17,
+                          color: _hover
+                              ? _LoginPalette.rose
+                              : _LoginPalette.text,
+                        ),
+                        child: Text(isAdmin ? 'Administrador' : 'Especialista'),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isAdmin
+                            ? 'Supervisa y gestiona la totalidad de citas, expedientes de clientes, balances financieros y asignaciones de personal del spa.'
+                            : 'Accede a tu agenda del día, control de atenciones en cabina, registro de insumos y gestión directa de tratamientos asignados.',
+                        style: _sans(size: 9.5, height: 1.55),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 5,
+                        children: [
+                          for (final (icon, label) in chips)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: 6,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: softBg,
-                                borderRadius: BorderRadius.circular(20),
+                                color: chipBg,
+                                borderRadius: BorderRadius.circular(4),
                               ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(icon, size: 9, color: accent),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    label,
+                                    style: _sans(
+                                      size: 8.5,
+                                      color: _LoginPalette.textSoft,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 28),
+                      AnimatedContainer(
+                        duration: duration,
+                        // Altura mínima, no fija: en Chrome la letra mide más.
+                        constraints: const BoxConstraints(minHeight: 34),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: [
+                            if (!isAdmin || _hover)
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.30),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
                               child: Text(
                                 isAdmin
-                                    ? 'Nivel Directivo'
-                                    : 'Personal Asistencial',
+                                    ? 'Ingresar como Administrador'
+                                    : 'Ingresar como especialista',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: _sans(
-                                  size: 8.5,
+                                  size: 11,
                                   weight: FontWeight.w600,
-                                  color: accent,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.arrow_forward,
+                              size: 13,
+                              color: Colors.white,
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 16),
-                        AnimatedDefaultTextStyle(
-                          duration: duration,
-                          style: _serif(
-                            size: 17,
-                            color: _hover
-                                ? _LoginPalette.rose
-                                : _LoginPalette.text,
-                          ),
-                          child: Text(
-                            isAdmin ? 'Administrador' : 'Especialista',
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isAdmin
-                              ? 'Supervisa y gestiona la totalidad de citas, expedientes de clientes, balances financieros y asignaciones de personal del spa.'
-                              : 'Accede a tu agenda del día, control de atenciones en cabina, registro de insumos y gestión directa de tratamientos asignados.',
-                          style: _sans(size: 9.5, height: 1.55),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 5,
-                          children: [
-                            for (final (icon, label) in chips)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: chipBg,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(icon, size: 9, color: accent),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      label,
-                                      style: _sans(
-                                        size: 8.5,
-                                        color: _LoginPalette.textSoft,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-                        if (widget.expand) const Spacer(),
-                        AnimatedContainer(
-                          duration: duration,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: [
-                              if (!isAdmin || _hover)
-                                BoxShadow(
-                                  color: accent.withValues(alpha: 0.30),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  isAdmin
-                                      ? 'Ingresar como Administrador'
-                                      : 'Ingresar como especialista',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _sans(
-                                    size: 11,
-                                    weight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(
-                                Icons.arrow_forward,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1047,43 +1028,43 @@ class _SubmitButtonState extends State<_SubmitButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
-    return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onPressed,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 36,
-          decoration: BoxDecoration(
-            color: enabled
-                ? (_hover ? AppColors.primaryDark : _LoginPalette.rose)
-                : _LoginPalette.rose.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: [
-              BoxShadow(
-                color: _LoginPalette.rose.withValues(alpha: 0.30),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
+    return Pressable(
+      onTap: widget.onPressed,
+      semanticLabel: widget.label,
+      borderRadius: BorderRadius.circular(6),
+      onHighlight: (v) => setState(() => _hover = v),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        // Altura mínima, no fija: en Chrome la letra mide un poco más.
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: enabled
+              ? (_hover ? AppColors.primaryDark : _LoginPalette.rose)
+              : _LoginPalette.rose.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(
+              color: _LoginPalette.rose.withValues(alpha: 0.30),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              widget.label,
+              style: _sans(
+                size: 11.5,
+                weight: FontWeight.w700,
+                color: Colors.white,
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                widget.label,
-                style: _sans(
-                  size: 11.5,
-                  weight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.login, size: 14, color: Colors.white),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.login, size: 14, color: Colors.white),
+          ],
         ),
       ),
     );
@@ -1098,11 +1079,6 @@ class _StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget separator() => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Text('|', style: _sans(size: 9, color: AppColors.primaryLight)),
-    );
-
     Widget labeled(String label, String value) => Text.rich(
       TextSpan(
         children: [
@@ -1125,62 +1101,26 @@ class _StatusBar extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
       ),
+      // Solo datos reales: antes mostraba "Terminal: Sanctuary Estación
+      // Principal 01", "Políticas de Privacidad Activas" y "Build V2.6.4",
+      // que eran de adorno.
       child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
+        alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 24,
-        runSpacing: 6,
+        runSpacing: 4,
         children: [
-          // Wrap: en ventanas angostas baja de línea en vez de desbordarse.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 4,
-            children: [
-              Container(
-                width: 5,
-                height: 5,
-                decoration: const BoxDecoration(
-                  color: _LoginPalette.green,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              labeled('Base de datos:', 'Supabase'),
-              separator(),
-              const Icon(
-                Icons.desktop_windows_outlined,
-                size: 10,
-                color: _LoginPalette.rose,
-              ),
-              const SizedBox(width: 5),
-              labeled('Terminal:', 'Sanctuary Estación Principal 01'),
-            ],
+          Container(
+            width: 5,
+            height: 5,
+            decoration: const BoxDecoration(
+              color: _LoginPalette.green,
+              shape: BoxShape.circle,
+            ),
           ),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 4,
-            children: [
-              const Icon(
-                Icons.verified_user,
-                size: 10,
-                color: _LoginPalette.green,
-              ),
-              const SizedBox(width: 5),
-              Text('Políticas de Privacidad Activas', style: _sans(size: 8.5)),
-              separator(),
-              Text(
-                'Build V2.6.4-Desktop',
-                style: _sans(
-                  size: 8.5,
-                  weight: FontWeight.w700,
-                  color: _LoginPalette.text,
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(width: 6),
+          labeled('Base de datos:', 'Supabase'),
         ],
       ),
     );
   }
 }
-

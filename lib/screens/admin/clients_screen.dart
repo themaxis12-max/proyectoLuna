@@ -12,6 +12,8 @@ import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/discard_guard.dart';
 import '../../widgets/modals/appointment_form_dialog.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Clientes - Gestión e Historial").
 abstract final class _P {
@@ -38,7 +40,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -46,7 +48,7 @@ TextStyle _sans(
 );
 
 TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: _P.text,
   fontWeight: FontWeight.w600,
 );

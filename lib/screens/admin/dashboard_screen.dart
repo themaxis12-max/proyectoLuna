@@ -12,6 +12,8 @@ import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 10;
 
 /// Paleta local del "Inicio / Resumen Operativo" (diseño Stitch).
 class _P {
@@ -33,7 +35,7 @@ class _P {
 
 TextStyle _serif(double size, {Color color = _P.text, FontWeight? weight}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size,
+      fontSize: size < _minFont ? _minFont : size,
       color: color,
       fontWeight: weight ?? FontWeight.w500,
     );
@@ -46,7 +48,7 @@ TextStyle _sans(
   FontStyle? style,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -200,14 +202,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(width: 5),
-            Text(
-              '$completed completadas',
-              style: _sans(8.5, color: _P.text, weight: FontWeight.w600),
+            Expanded(
+              child: Text(
+                '$completed completadas',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(8.5, color: _P.text, weight: FontWeight.w600),
+              ),
             ),
-            const Spacer(),
-            Text(
-              '$pending pendientes',
-              style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '$pending pendientes',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
+              ),
             ),
           ],
         ),
@@ -579,13 +589,17 @@ class _WelcomeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 5),
-              Text(
-                'CENTRO DE MANDO OPERATIVO',
+              Flexible(
+                child: Text(
+                  'CENTRO DE MANDO OPERATIVO',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 style: _sans(
                   7.5,
                   color: _P.text,
                   weight: FontWeight.w700,
                   spacing: 0.4,
+                ),
                 ),
               ),
             ],

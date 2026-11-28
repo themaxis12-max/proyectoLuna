@@ -11,6 +11,8 @@ import '../../services/cash_summary.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Reportes - Resumen Operativo y
 /// Financiero").
@@ -34,7 +36,7 @@ abstract final class _P {
   static const onErrorContainer = Color(0xFF93000A);
   static const text = Color(0xFF0F1D29);
   static const textVariant = Color(0xFF534344);
-  static const outline = Color(0xFF857374);
+  static const outline = Color(0xFF7A6869); // contraste 4.5:1
 }
 
 TextStyle _sans(
@@ -44,7 +46,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -53,7 +55,7 @@ TextStyle _sans(
 
 TextStyle _serif(double size, {Color color = _P.text}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size,
+      fontSize: size < _minFont ? _minFont : size,
       color: color,
       fontWeight: FontWeight.w600,
     );
@@ -811,9 +813,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(26),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [centerTop, centerBottom],
+                    // Si la letra crece, el centro se reduce en vez de
+                    // salirse del anillo.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [centerTop, centerBottom],
+                      ),
                     ),
                   ),
                 ),

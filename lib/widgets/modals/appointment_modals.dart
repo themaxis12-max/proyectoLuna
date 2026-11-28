@@ -7,6 +7,8 @@ import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../services/spa_data_service.dart';
 import 'appointment_form_dialog.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Diálogos de citas del diseño Stitch aprobado (pantalla Gestión de Citas):
 /// reagendar, registrar pago, cancelar y detalles.
@@ -76,7 +78,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -1185,25 +1187,29 @@ class _DetailDialog extends StatelessWidget {
           ),
         ],
       ],
+      // Decisión del equipo: el botón se queda, pero en vez de decir que
+      // imprime (no hay impresora conectada) muestra cómo sería el
+      // comprobante.
       footer: [
         InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Enviando comprobante de atención a la impresora térmica de recepción...',
-              ),
-            ),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => _ReceiptPreview(apt: apt),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.print_outlined, size: 16, color: _textVariant),
+                const Icon(
+                  Icons.receipt_long_outlined,
+                  size: 16,
+                  color: _textVariant,
+                ),
                 const SizedBox(width: 6),
                 Text(
-                  'Imprimir comprobante',
+                  'Ver comprobante',
                   style: _sans(11, weight: FontWeight.w500),
                 ),
               ],
@@ -1212,6 +1218,135 @@ class _DetailDialog extends StatelessWidget {
         ),
         _button('Cerrar', _primary, Colors.white, () => Navigator.of(context).pop()),
       ],
+    );
+  }
+}
+
+/// Vista previa del comprobante de una cita, como saldría impreso en un
+/// ticket de 80 mm: datos del spa, de la cita, pagos y saldo.
+class _ReceiptPreview extends StatelessWidget {
+  const _ReceiptPreview({required this.apt});
+
+  final AppointmentModel apt;
+
+  @override
+  Widget build(BuildContext context) {
+    final mono = GoogleFonts.robotoMono(fontSize: 12, color: _text);
+    final bold = mono.copyWith(fontWeight: FontWeight.w700);
+    Widget line(String left, String right, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(left, style: strong ? bold : mono)),
+          const SizedBox(width: 8),
+          Text(right, style: strong ? bold : mono),
+        ],
+      ),
+    );
+    Widget dashes() => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        '- ' * 20,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        style: mono.copyWith(color: _textVariant),
+      ),
+    );
+
+    return Dialog(
+      backgroundColor: const Color(0xFFF4F1EC),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Vista previa del comprobante',
+                style: _sans(13, color: _text, weight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Así se imprimiría cuando haya una impresora conectada.',
+                style: _sans(11),
+              ),
+              const SizedBox(height: 14),
+              // El "ticket".
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: _border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'LUNA SPA',
+                      textAlign: TextAlign.center,
+                      style: bold.copyWith(fontSize: 15),
+                    ),
+                    Text(
+                      'Spa Center & Wellness',
+                      textAlign: TextAlign.center,
+                      style: mono,
+                    ),
+                    dashes(),
+                    line(
+                      'Fecha',
+                      '${DateFormat('dd/MM/yyyy').format(apt.date)} ${apt.time}',
+                    ),
+                    line('Cliente', apt.clientName),
+                    line('Especialista', apt.workerName),
+                    line('Cabina', apt.cabinNumber),
+                    line('Estado', apt.status),
+                    dashes(),
+                    line(
+                      '${apt.serviceName} (${apt.durationMinutes} min)',
+                      money.format(apt.totalAmount),
+                    ),
+                    dashes(),
+                    if (apt.payments.isEmpty)
+                      Text('Sin pagos registrados.', style: mono)
+                    else
+                      for (final p in apt.payments)
+                        line(
+                          '${DateFormat('dd/MM').format(p.date)} '
+                          '${p.type} · ${p.paymentMethod}',
+                          money.format(p.amount),
+                        ),
+                    dashes(),
+                    line('TOTAL', money.format(apt.totalAmount), strong: true),
+                    line('PAGADO', money.format(apt.amountPaid)),
+                    line('SALDO', money.format(apt.balanceDue), strong: true),
+                    dashes(),
+                    Text(
+                      'Gracias por tu visita',
+                      textAlign: TextAlign.center,
+                      style: mono,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _button(
+                  'Cerrar',
+                  _primary,
+                  Colors.white,
+                  () => Navigator.of(context).pop(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

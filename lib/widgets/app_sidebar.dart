@@ -6,6 +6,7 @@ import '../core/utils/format.dart';
 import '../services/auth_service.dart';
 import '../services/spa_data_service.dart';
 import 'design_scale.dart';
+import 'pressable.dart';
 import 'modals/change_password_dialog.dart';
 
 /// Barra lateral con el ancho del diseño: 256 px en ventanas anchas y 220 px
@@ -166,28 +167,36 @@ class AppSidebar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Luna Spa',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFFC77B84),
-                  height: 1.1,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Luna Spa',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFFC77B84),
+                    height: 1.1,
+                  ),
                 ),
-              ),
-              Text(
-                'ESCRITORIO V2.5',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  letterSpacing: 0.4,
+                // Antes decía "ESCRITORIO V2.5", una versión de adorno que no
+                // coincidía con la del login.
+                Text(
+                  'ADMINISTRACIÓN',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: 0.4,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -208,12 +217,16 @@ class AppSidebar extends StatelessWidget {
                 size: 18,
               ),
               const SizedBox(width: 6),
-              Text(
-                'Luna Spa',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+              Flexible(
+                child: Text(
+                  'Luna Spa',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -227,7 +240,7 @@ class AppSidebar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 8,
+                    fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFFE7A2AA),
                     letterSpacing: 0.4,
@@ -270,7 +283,7 @@ class AppSidebar extends StatelessWidget {
               child: Text(
                 initials.isEmpty ? 'U' : initials,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 9.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                   color: isAdmin ? Colors.white : AppColors.primary,
                 ),
@@ -294,7 +307,7 @@ class AppSidebar extends StatelessWidget {
                     user?.roleDisplayName ?? '',
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 9,
+                      fontSize: 10,
                       color: _text,
                     ),
                   ),
@@ -416,59 +429,60 @@ class _NavItemState extends State<_NavItem> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected
-                  ? AppColors.primary
-                  : _hover
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              children: [
-                Icon(widget.entry.icon, size: 15, color: color),
-                const SizedBox(width: 10),
-                Expanded(
+      // Con ratón o teclado (Tab + Enter), con contorno visible al foco.
+      child: Pressable(
+        onTap: widget.onTap,
+        semanticLabel: widget.entry.label,
+        selected: selected,
+        focusColor: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        onHighlight: (v) => setState(() => _hover = v),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary
+                : _hover
+                ? Colors.white.withValues(alpha: 0.06)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              Icon(widget.entry.icon, size: 15, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.entry.label,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ),
+              if (widget.entry.badge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? Colors.white : AppColors.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Text(
-                    widget.entry.label,
-                    overflow: TextOverflow.ellipsis,
+                    '${widget.entry.badge}',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: color,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? AppColors.primary : Colors.white,
                     ),
                   ),
                 ),
-                if (widget.entry.badge != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? Colors.white : AppColors.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${widget.entry.badge}',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: selected ? AppColors.primary : Colors.white,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),

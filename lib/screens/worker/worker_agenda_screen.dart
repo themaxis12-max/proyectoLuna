@@ -10,6 +10,8 @@ import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
 import '../../widgets/hover_widgets.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Trabajador - Mi Agenda").
 abstract final class _P {
@@ -29,7 +31,7 @@ abstract final class _P {
   static const onTertiaryFixedVariant = Color(0xFF404B29);
   static const text = Color(0xFF0F1D29);
   static const textVariant = Color(0xFF534344);
-  static const outline = Color(0xFF857374);
+  static const outline = Color(0xFF7A6869); // contraste 4.5:1
   static const outlineVariant = Color(0xFFD7C1C2);
 }
 
@@ -40,7 +42,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -49,7 +51,7 @@ TextStyle _sans(
 
 TextStyle _serif(double size, {Color color = _P.text}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size,
+      fontSize: size < _minFont ? _minFont : size,
       color: color,
       fontWeight: FontWeight.w600,
     );
@@ -887,7 +889,14 @@ class _WorkerAgendaScreenState extends State<WorkerAgendaScreen> {
           children: [
             Icon(icon, size: 12, color: fg),
             const SizedBox(width: 4),
-            Text(text, style: _sans(11, color: fg, weight: FontWeight.w700)),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _sans(11, color: fg, weight: FontWeight.w700),
+              ),
+            ),
           ],
         ),
       ),

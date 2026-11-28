@@ -14,6 +14,7 @@ import 'package:luna_spa/services/auth_service.dart';
 import 'package:luna_spa/services/cash_summary.dart';
 import 'package:luna_spa/services/spa_data_service.dart';
 import 'package:luna_spa/widgets/discard_guard.dart';
+import 'package:luna_spa/widgets/modals/appointment_modals.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -83,6 +84,7 @@ class _Auth extends AuthService {
 }
 
 void main() {
+  receiptTests();
   setUpAll(() => initializeDateFormatting('es_ES', null));
 
   group('Reporte de caja', () {
@@ -269,5 +271,36 @@ void main() {
       expect(find.text('¿Descartar los cambios?'), findsNothing);
       expect(find.text('Formulario'), findsNothing);
     });
+  });
+}
+
+void receiptTests() {
+  testWidgets('"Ver comprobante" muestra la vista previa del ticket', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final spa = demoSpaData();
+    final apt = spa.appointments.first;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () =>
+                  AppointmentModals.showAppointmentDetail(c, spa, apt),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver comprobante'));
+    await tester.pumpAndSettle();
+    expect(find.text('LUNA SPA'), findsOneWidget);
+    expect(find.text(apt.clientName), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }

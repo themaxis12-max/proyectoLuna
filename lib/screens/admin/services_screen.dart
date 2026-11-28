@@ -10,6 +10,8 @@ import '../../models/service_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/discard_guard.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Servicios - Catálogo y Promociones").
 abstract final class _P {
@@ -47,7 +49,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -55,7 +57,7 @@ TextStyle _sans(
 );
 
 TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: _P.text,
   fontWeight: FontWeight.w600,
 );

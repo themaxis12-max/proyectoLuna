@@ -6,6 +6,8 @@ import '../../core/utils/format.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Trabajadores - Equipo y Horarios").
 abstract final class _P {
@@ -34,14 +36,14 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
 );
 
 TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: _P.text,
   fontWeight: FontWeight.w600,
 );

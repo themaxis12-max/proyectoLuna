@@ -8,6 +8,8 @@ import '../../models/schedule_request_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Solicitudes de Horario - Revisión y
 /// Conflictos").
@@ -41,7 +43,7 @@ TextStyle _sans(
   double? spacing,
   FontStyle? style,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,

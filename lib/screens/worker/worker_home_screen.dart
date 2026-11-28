@@ -12,6 +12,8 @@ import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/hover_widgets.dart';
+/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
+const double _minFont = 10;
 
 /// Paleta local del "Inicio" del especialista (diseño Stitch).
 class _P {
@@ -31,7 +33,7 @@ class _P {
 
 TextStyle _serif(double size, {Color color = _P.text, FontWeight? weight}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size,
+      fontSize: size < _minFont ? _minFont : size,
       color: color,
       fontWeight: weight ?? FontWeight.w500,
     );
@@ -43,7 +45,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size,
+  fontSize: size < _minFont ? _minFont : size,
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -204,9 +206,13 @@ class WorkerHomeScreen extends StatelessWidget {
                         color: _P.textSoft,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Total activo: ${hours}h ${mins}m',
-                        style: _sans(8, color: _P.text),
+                      Expanded(
+                        child: Text(
+                          'Total activo: ${hours}h ${mins}m',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sans(8, color: _P.text),
+                        ),
                       ),
                     ],
                   ),
@@ -355,9 +361,13 @@ class WorkerHomeScreen extends StatelessWidget {
                         color: _P.textSoft,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        '${(progress * 100).round()}% de la jornada diaria',
-                        style: _sans(8, color: _P.text),
+                      Expanded(
+                        child: Text(
+                          '${(progress * 100).round()}% de la jornada diaria',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _sans(8, color: _P.text),
+                        ),
                       ),
                     ],
                   ),
@@ -842,12 +852,16 @@ class _AppointmentTileState extends State<_AppointmentTile> {
                             color: _P.rose,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            apt.clientName,
-                            style: _sans(
-                              9,
-                              color: _P.text,
-                              weight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              apt.clientName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _sans(
+                                9,
+                                color: _P.text,
+                                weight: FontWeight.w500,
+                              ),
                             ),
                           ),
                           Padding(

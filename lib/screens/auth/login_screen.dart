@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,9 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/auth_service.dart';
-import '../../widgets/pressable.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 10;
+import '../../widgets/tappable.dart';
 
 /// Colores específicos de la pantalla de inicio (diseño Stitch).
 class _LoginPalette {
@@ -34,7 +33,7 @@ TextStyle _serif({
   FontWeight weight = FontWeight.w500,
   Color color = _LoginPalette.text,
 }) => GoogleFonts.playfairDisplay(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: size,
   fontWeight: weight,
   color: color,
 );
@@ -46,7 +45,7 @@ TextStyle _sans({
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   fontWeight: weight,
   color: color,
   letterSpacing: spacing,
@@ -500,43 +499,8 @@ class _BrandHeader extends StatelessWidget {
 
     return Column(
       children: [
-        // Antes decía "ESCRITORIO V2.6 • CONEXIÓN LOCAL SEGURA • TLS 1.3":
-        // datos de adorno que no eran reales.
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: _LoginPalette.blueChip,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 5,
-                height: 5,
-                decoration: const BoxDecoration(
-                  color: _LoginPalette.green,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  'SISTEMA DE GESTIÓN DEL SPA',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: _sans(
-                    size: 8.5,
-                    weight: FontWeight.w500,
-                    color: _LoginPalette.text,
-                    spacing: 0.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        // Sin la píldora "Escritorio V2.6 • TLS 1.3" del diseño: eran textos
+        // de adorno que no describían nada real (decisión del equipo).
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -596,8 +560,11 @@ class _BrandHeader extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          // Wrap: en ventanas angostas baja de línea en vez de desbordarse.
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
             children: [
               const Icon(
                 Icons.calendar_month_outlined,
@@ -662,6 +629,16 @@ class _RoleSelection extends StatelessWidget {
       role: _LoginRole.therapist,
       onTap: () => onSelect(_LoginRole.therapist),
     );
+    final adminCardRow = _RoleCard(
+      role: _LoginRole.admin,
+      expand: true,
+      onTap: () => onSelect(_LoginRole.admin),
+    );
+    final therapistCardRow = _RoleCard(
+      role: _LoginRole.therapist,
+      expand: true,
+      onTap: () => onSelect(_LoginRole.therapist),
+    );
 
     return Column(
       children: [
@@ -702,17 +679,15 @@ class _RoleSelection extends StatelessWidget {
                 ],
               );
             }
-            // Cada tarjeta mide lo que su contenido necesita. Antes se
-            // igualaban con IntrinsicHeight, que calcula la altura por
-            // adelantado: en Chrome las letras miden unos píxeles más y el
-            // botón se desbordaba ("BOTTOM OVERFLOWED").
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: adminCard),
-                const SizedBox(width: 16),
-                Expanded(child: therapistCard),
-              ],
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: adminCardRow),
+                  const SizedBox(width: 16),
+                  Expanded(child: therapistCardRow),
+                ],
+              ),
             );
           },
         ),
@@ -728,8 +703,7 @@ class _RoleSelection extends StatelessWidget {
             const SizedBox(width: 5),
             Flexible(
               child: Text(
-                'Haz clic en tu perfil (o usa Tab y Enter) para iniciar sesión.',
-                textAlign: TextAlign.center,
+                'Haz clic en tu perfil para cargar las credenciales autenticadas del turno.',
                 style: _sans(size: 9, color: _LoginPalette.textSoft),
               ),
             ),
@@ -741,10 +715,16 @@ class _RoleSelection extends StatelessWidget {
 }
 
 class _RoleCard extends StatefulWidget {
-  const _RoleCard({required this.role, required this.onTap});
+  const _RoleCard({
+    required this.role,
+    required this.onTap,
+    this.expand = false,
+  });
 
   final _LoginRole role;
 
+  /// Cuando es true (vista en fila) el botón se alinea al fondo de la tarjeta.
+  final bool expand;
   final VoidCallback onTap;
 
   @override
@@ -774,15 +754,13 @@ class _RoleCardState extends State<_RoleCard> {
             (Icons.chat_bubble_outline, 'Mis Solicitudes'),
           ];
 
-    // Con ratón o teclado (Tab + Enter); el foco muestra el mismo efecto
-    // que pasar el ratón encima.
-    return Pressable(
+    return Tappable(
       onTap: widget.onTap,
+      onHover: (v) => setState(() => _hover = v),
+      borderRadius: 10,
       semanticLabel: isAdmin
-          ? 'Ingresar como administradora'
-          : 'Ingresar como especialista',
-      borderRadius: BorderRadius.circular(10),
-      onHighlight: (v) => setState(() => _hover = v),
+          ? 'Acceso de administración'
+          : 'Acceso de especialista',
       child: AnimatedScale(
         scale: _hover ? 1.035 : 1.0,
         duration: duration,
@@ -819,8 +797,8 @@ class _RoleCardState extends State<_RoleCard> {
                 ),
               ),
               Flexible(
-                fit: FlexFit.loose,
-                flex: 0,
+                fit: widget.expand ? FlexFit.tight : FlexFit.loose,
+                flex: widget.expand ? 1 : 0,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
                   child: Column(
@@ -844,24 +822,31 @@ class _RoleCardState extends State<_RoleCard> {
                               color: _hover ? Colors.white : accent,
                             ),
                           ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: softBg,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              isAdmin
-                                  ? 'Nivel Directivo'
-                                  : 'Personal Asistencial',
-                              style: _sans(
-                                size: 8.5,
-                                weight: FontWeight.w600,
-                                color: accent,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: softBg,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  isAdmin
+                                      ? 'Nivel Directivo'
+                                      : 'Personal Asistencial',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _sans(
+                                    size: 8.5,
+                                    weight: FontWeight.w600,
+                                    color: accent,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -918,11 +903,10 @@ class _RoleCardState extends State<_RoleCard> {
                         ],
                       ),
                       const SizedBox(height: 28),
+                      if (widget.expand) const Spacer(),
                       AnimatedContainer(
                         duration: duration,
-                        // Altura mínima, no fija: en Chrome la letra mide más.
-                        constraints: const BoxConstraints(minHeight: 34),
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        height: 34,
                         decoration: BoxDecoration(
                           color: accent,
                           borderRadius: BorderRadius.circular(6),
@@ -1028,16 +1012,14 @@ class _SubmitButtonState extends State<_SubmitButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
-    return Pressable(
+    return Tappable(
       onTap: widget.onPressed,
+      onHover: (v) => setState(() => _hover = v),
+      borderRadius: 6,
       semanticLabel: widget.label,
-      borderRadius: BorderRadius.circular(6),
-      onHighlight: (v) => setState(() => _hover = v),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        // Altura mínima, no fija: en Chrome la letra mide un poco más.
-        constraints: const BoxConstraints(minHeight: 36),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        height: 36,
         decoration: BoxDecoration(
           color: enabled
               ? (_hover ? AppColors.primaryDark : _LoginPalette.rose)
@@ -1101,24 +1083,42 @@ class _StatusBar extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
       ),
-      // Solo datos reales: antes mostraba "Terminal: Sanctuary Estación
-      // Principal 01", "Políticas de Privacidad Activas" y "Build V2.6.4",
-      // que eran de adorno.
       child: Wrap(
-        alignment: WrapAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 4,
+        spacing: 24,
+        runSpacing: 6,
         children: [
-          Container(
-            width: 5,
-            height: 5,
-            decoration: const BoxDecoration(
-              color: _LoginPalette.green,
-              shape: BoxShape.circle,
-            ),
+          // Wrap: en ventanas angostas baja de línea en vez de desbordarse.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: _LoginPalette.green,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              labeled('Base de datos:', 'Supabase'),
+            ],
           ),
-          const SizedBox(width: 6),
-          labeled('Base de datos:', 'Supabase'),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
+            children: [
+              const Icon(
+                Icons.verified_user,
+                size: 10,
+                color: _LoginPalette.green,
+              ),
+              const SizedBox(width: 5),
+              Text('Políticas de Privacidad Activas', style: _sans(size: 8.5)),
+            ],
+          ),
         ],
       ),
     );

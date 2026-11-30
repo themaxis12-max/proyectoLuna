@@ -139,7 +139,30 @@ class FakeRepository implements SpaRepository {
   Future<void> savePromotion(
     PromotionModel p, {
     required List<String> serviceIds,
-  }) => _record('savePromotion ${p.status} ${serviceIds.length}');
+    List<int>? sessions,
+  }) => _record(
+    'savePromotion ${p.status} ${serviceIds.length}'
+    '${sessions == null ? '' : ' $sessions'}',
+  );
+
+  @override
+  Future<void> resolveCashPayment(String paymentId, {required bool approve}) =>
+      _record('resolveCash ${approve ? 'ok' : 'rechazado'}');
+
+  @override
+  Future<void> sellPackage({
+    required String id,
+    required String clientId,
+    required String promotionId,
+    required String method,
+    String? reference,
+  }) => _record('sellPackage $method');
+
+  @override
+  Future<void> setAppointmentPackage(
+    String appointmentId,
+    String? packageId,
+  ) => _record('usePackage ${packageId == null ? '-' : 'si'}');
 
   @override
   Future<void> addStaffPayment(

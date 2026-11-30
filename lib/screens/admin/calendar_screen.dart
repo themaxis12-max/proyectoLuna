@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,8 +12,6 @@ import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 10;
 
 /// Paleta local del calendario (diseño Stitch).
 class _P {
@@ -21,8 +20,8 @@ class _P {
   static const Color line = Color(0xFFE6EBF2);
   static const Color text = Color(0xFF1B2430);
   static const Color textSoft = Color(0xFF5B6472);
-  // Oscurecidos para llegar al contraste mínimo (4.5:1).
-  static const Color muted = Color(0xFF6B7280);
+  // 5.4:1 sobre blanco y 5:1 sobre el fondo (antes #A3A8B3, 2.4:1).
+  static const Color muted = Color(0xFF636B78);
   static const Color rose = AppColors.primary;
   static const Color pink = Color(0xFFFFDDE2);
   static const Color pinkSoft = Color(0xFFFFF5F6);
@@ -30,6 +29,7 @@ class _P {
   static const Color navBg = Color(0xFFE9EFF9);
   static const Color greenSoft = Color(0xFFE3F1DF);
   static const Color greenText = Color(0xFF2E6B2E);
+  // "Pendiente": 5.7:1 sobre su fondo (antes #C77700, 3.1:1).
   static const Color amber = Color(0xFF8A5300);
   static const Color amberSoft = Color(0xFFFFF1D6);
   static const Color olive = Color(0xFF4F5D33);
@@ -39,7 +39,7 @@ class _P {
 
 TextStyle _serif(double size, {Color color = _P.text}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size < _minFont ? _minFont : size,
+      fontSize: size,
       color: color,
       fontWeight: FontWeight.w600,
     );
@@ -50,7 +50,7 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -672,7 +672,7 @@ class _AptCard extends StatelessWidget {
                   Flexible(child: _StatusTag(apt.status)),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 apt.clientName,
                 maxLines: 1,
@@ -690,6 +690,7 @@ class _AptCard extends StatelessWidget {
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
@@ -701,6 +702,7 @@ class _AptCard extends StatelessWidget {
                       style: _sans(7, color: _P.textSoft),
                     ),
                   ),
+                  const SizedBox(width: 4),
                   _StatusTag(apt.status),
                 ],
               ),
@@ -710,7 +712,6 @@ class _AptCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: _sans(10, weight: FontWeight.w700),
               ),
-              const SizedBox(height: 4),
               Row(
                 children: [
                   Expanded(
@@ -746,7 +747,7 @@ class _AptCard extends StatelessWidget {
             ],
           ),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(9, 7, 9, 7),
+            padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
             decoration: BoxDecoration(
               color: apt.status == 'En curso' ? _P.pinkSoft : null,
               border: Border(left: BorderSide(color: accent, width: 3)),
@@ -894,7 +895,7 @@ class _WeeklyView extends StatelessWidget {
             final n = aptsFor(w, i).length + blocksFor(w, i).length;
             if (n > most) most = n;
           }
-          final needed = 16.0 + most * 80 + (most > 1 ? (most - 1) * 6 : 0);
+          final needed = 16.0 + most * 88 + (most > 1 ? (most - 1) * 6 : 0);
           return needed > _rowH ? needed : _rowH;
         }(),
     };
@@ -1263,7 +1264,7 @@ class _DailyView extends StatelessWidget {
                     (m, l) => l.length > m ? l.length : m,
                   );
                   return Container(
-                    height: 80.0 * slots,
+                    height: 96.0 * slots,
                     decoration: const BoxDecoration(
                       border: Border(bottom: BorderSide(color: _P.line)),
                     ),

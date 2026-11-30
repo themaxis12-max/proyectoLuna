@@ -98,7 +98,14 @@ Deno.serve(async (req) => {
 
   const { error: profileError } = await db
     .from("perfiles")
-    .insert({ id: userId, nombre: trabajador.nombre, rol: "trabajador", activo: true });
+    // La contraseña la puso la administración: se pide cambiarla al entrar.
+    .insert({
+      id: userId,
+      nombre: trabajador.nombre,
+      rol: "trabajador",
+      activo: true,
+      debe_cambiar_contrasena: true,
+    });
   if (profileError) {
     await db.auth.admin.deleteUser(userId);
     console.error("crear-cuenta-trabajador: perfil", profileError);

@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'dart:ui' as ui;
 
@@ -12,8 +13,6 @@ import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/hover_widgets.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 10;
 
 /// Paleta local del "Inicio" del especialista (diseño Stitch).
 class _P {
@@ -33,7 +32,7 @@ class _P {
 
 TextStyle _serif(double size, {Color color = _P.text, FontWeight? weight}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size < _minFont ? _minFont : size,
+      fontSize: size,
       color: color,
       fontWeight: weight ?? FontWeight.w500,
     );
@@ -45,7 +44,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -81,9 +80,7 @@ class WorkerHomeScreen extends StatelessWidget {
     final completed = appointments
         .where((a) => a.status == 'Finalizada')
         .length;
-    final nextIndex = appointments.indexWhere(
-      (a) => a.status != 'Finalizada',
-    );
+    final nextIndex = appointments.indexWhere((a) => a.status != 'Finalizada');
     final totalMinutes = appointments.fold<int>(
       0,
       (sum, a) => sum + a.durationMinutes,
@@ -200,13 +197,9 @@ class WorkerHomeScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.schedule,
-                        size: 10,
-                        color: _P.textSoft,
-                      ),
+                      const Icon(Icons.schedule, size: 10, color: _P.textSoft),
                       const SizedBox(width: 4),
-                      Expanded(
+                      Flexible(
                         child: Text(
                           'Total activo: ${hours}h ${mins}m',
                           maxLines: 1,
@@ -304,11 +297,7 @@ class WorkerHomeScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const _KpiIcon(
-              icon: Icons.timelapse,
-              bg: _P.pink,
-              color: _P.rose,
-            ),
+            const _KpiIcon(icon: Icons.timelapse, bg: _P.pink, color: _P.rose),
           ],
         ),
       ),
@@ -361,7 +350,7 @@ class WorkerHomeScreen extends StatelessWidget {
                         color: _P.textSoft,
                       ),
                       const SizedBox(width: 4),
-                      Expanded(
+                      Flexible(
                         child: Text(
                           '${(progress * 100).round()}% de la jornada diaria',
                           maxLines: 1,
@@ -553,19 +542,23 @@ class _HeroCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: _P.pink,
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: Text(
-                shift,
-                style: _sans(
-                  7.5,
-                  color: _P.rose,
-                  weight: FontWeight.w700,
-                  spacing: 0.4,
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _P.pink,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Text(
+                  shift,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _sans(
+                    7.5,
+                    color: _P.rose,
+                    weight: FontWeight.w700,
+                    spacing: 0.4,
+                  ),
                 ),
               ),
             ),
@@ -586,10 +579,7 @@ class _HeroCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Text(
-          'Hola, $workerName',
-          style: _serif(22, weight: FontWeight.w600),
-        ),
+        Text('Hola, $workerName', style: _serif(22, weight: FontWeight.w600)),
         const SizedBox(height: 6),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
@@ -1058,11 +1048,7 @@ class _AppointmentSheet extends StatelessWidget {
                       IconButton(
                         tooltip: 'Cerrar',
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(
-                          Icons.close,
-                          size: 16,
-                          color: _P.text,
-                        ),
+                        icon: const Icon(Icons.close, size: 16, color: _P.text),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],

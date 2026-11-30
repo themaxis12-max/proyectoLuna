@@ -266,4 +266,101 @@ void main() {
       expect(emptyToNull(' a '), 'a');
     });
   });
+
+  group('reglas del equipo', () {
+    test('cobro por validar, cita por reasignar y sesión de paquete', () {
+      final inicio = toDbTimestamp(DateTime(2026, 12, 3), '10:00');
+      final a = appointmentFromRow({
+        'id': 'c1',
+        'cliente_id': 'cl1',
+        'estado': 'confirmada',
+        'inicio': inicio,
+        'fin': toDbTimestamp(DateTime(2026, 12, 3), '11:00'),
+        'por_reasignar': true,
+        'paquete_consumos': [
+          {'paquete_id': 'pq1'},
+        ],
+        'cita_servicios': [
+          {
+            'inicio': inicio,
+            'precio_acordado': 1000,
+            'duracion_min': 60,
+            'servicios': {'nombre': 'Masaje'},
+            'trabajadores': {'nombre': 'Ana'},
+          },
+        ],
+        'pagos': [
+          {
+            'id': 'p1',
+            'cita_id': 'c1',
+            'tipo': 'abono',
+            'monto': 300,
+            'metodo': 'efectivo',
+            'estado': 'por_validar',
+            'fecha_pago': inicio,
+          },
+        ],
+      });
+      expect(a.needsReassignment, isTrue);
+      expect(a.packageId, 'pq1');
+      expect(a.amountPaid, 300, reason: 'por validar cuenta para el saldo');
+      expect(a.payments.single.pendingValidation, isTrue);
+      expect(a.pendingValidationAmount, 300);
+    });
+
+    test('paquete vendido con sesiones usadas', () {
+      final p = clientPackageFromRow({
+        'id': 'pq1',
+        'cliente_id': 'cl1',
+        'promocion_id': 'pr1',
+        'nombre': 'Relax x4',
+        'precio': '2500.00',
+        'metodo': 'tarjeta',
+        'estado': 'activo',
+        'vendido_en': toDbTimestamp(DateTime(2026, 12, 1), '12:00'),
+        'paquete_cliente_servicios': [
+          {
+            'servicio_id': 's1',
+            'sesiones': 4,
+            'servicios': {'nombre': 'Masaje'},
+          },
+        ],
+        'paquete_consumos': [
+          {'servicio_id': 's1', 'cita_id': 'c1'},
+        ],
+      });
+      expect(p.price, 2500);
+      expect(p.paymentMethod, 'Tarjeta');
+      expect(p.remainingFor('Masaje'), 3);
+      expect(p.usable, isTrue);
+    });
+
+    test('promoción paquete: sesiones ida y vuelta', () {
+      final promo = promotionFromRow({
+        'id': 'pr1',
+        'nombre': 'Relax',
+        'tipo': 'paquete',
+        'precio_normal': 4000,
+        'precio_final': 3000,
+        'vigente_desde': '2026-12-01',
+        'vigente_hasta': '2026-12-31',
+        'estado': 'activa',
+        'promocion_servicios': [
+          {
+            'sesiones': 4,
+            'servicios': {'nombre': 'Masaje'},
+          },
+        ],
+      });
+      expect(promo.isPackage, isTrue);
+      expect(promo.sessionsFor('Masaje'), 4);
+      final params = promotionParams(promo, serviceIds: ['s1'], sessions: [4]);
+      expect(params['p_sesiones'], [4]);
+      expect(
+        promotionParams(promo, serviceIds: ['s1']).containsKey('p_sesiones'),
+        isFalse,
+        reason: 'sin sesiones se llama como la versión anterior',
+      );
+    });
+  });
 }

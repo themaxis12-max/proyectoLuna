@@ -14,7 +14,8 @@ class AppointmentModel {
   final String workerAvatar;
   final DateTime date;
   final String time; // e.g. "09:30"
-  final String status; // 'Confirmada', 'Pendiente', 'En curso', 'Finalizada', 'Cancelada'
+  final String
+  status; // 'Confirmada', 'Pendiente', 'En curso', 'Finalizada', 'Cancelada'
   final double amountPaid;
   final String cabinNumber; // e.g. "Cabina 1", "Cabina 2 - Suite"
   final String notes;
@@ -33,6 +34,13 @@ class AppointmentModel {
   /// actualizar el id), manda el nombre.
   final String? workerId;
   final String? serviceId;
+
+  /// Quedó sin especialista porque se aprobó un permiso sin sustituta: hay
+  /// que asignarle otra. Se quita al cambiar la especialista.
+  final bool needsReassignment;
+
+  /// Paquete del cliente del que esta cita usa una sesión (null si no).
+  final String? packageId;
 
   const AppointmentModel({
     required this.id,
@@ -59,7 +67,15 @@ class AppointmentModel {
     this.clientId,
     this.workerId,
     this.serviceId,
+    this.needsReassignment = false,
+    this.packageId,
   });
+
+  /// Efectivo cobrado por una especialista que la administración aún no
+  /// confirma (cuenta para el saldo, no para la caja).
+  double get pendingValidationAmount => payments
+      .where((p) => p.pendingValidation)
+      .fold(0.0, (s, p) => s + p.signedAmount);
 
   /// Anticipo sugerido (30 % del total, redondeado al peso). Única fuente
   /// de la regla: también la usa el formulario con valores aún sin guardar.
@@ -71,6 +87,7 @@ class AppointmentModel {
 
   int get depositRequired => depositFor(totalAmount);
   bool get meetsDeposit => meetsDepositFor(amountPaid, totalAmount);
+
   /// Saldo redondeado a centavos: sumar abonos con decimales deja restos
   /// como 0.00000000000005 que no deben contar como deuda.
   double get balanceDue =>
@@ -104,6 +121,9 @@ class AppointmentModel {
     String? clientId,
     String? workerId,
     String? serviceId,
+    bool? needsReassignment,
+    String? packageId,
+    bool clearPackage = false,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -130,6 +150,8 @@ class AppointmentModel {
       clientId: clientId ?? this.clientId,
       workerId: workerId ?? this.workerId,
       serviceId: serviceId ?? this.serviceId,
+      needsReassignment: needsReassignment ?? this.needsReassignment,
+      packageId: clearPackage ? null : packageId ?? this.packageId,
     );
   }
 }

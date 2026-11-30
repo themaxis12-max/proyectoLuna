@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -8,8 +9,6 @@ import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_form_dialog.dart';
 import '../../widgets/modals/appointment_modals.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Gestión de Citas - Luna Spa").
 abstract final class _P {
@@ -35,7 +34,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -176,7 +175,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               const Icon(Icons.add, size: 20, color: Colors.white),
                               const SizedBox(width: 8),
                               Text(
-                                '+ Nueva cita',
+                                'Nueva cita',
                                 style: _sans(
                                   12,
                                   color: Colors.white,
@@ -701,7 +700,23 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: text(a.workerName)),
+                  Expanded(
+                    // Sin especialista tras un permiso aprobado.
+                    child: a.needsReassignment &&
+                            (a.status == 'Pendiente' ||
+                                a.status == 'Confirmada')
+                        ? Tooltip(
+                            message:
+                                'Permiso aprobado sin sustituta: asígnale '
+                                'otra especialista (Editar o Reagendar).',
+                            child: text(
+                              'Por reasignar',
+                              color: const Color(0xFFB91C1C),
+                              weight: FontWeight.w700,
+                            ),
+                          )
+                        : text(a.workerName),
+                  ),
                 ],
               ),
             ),

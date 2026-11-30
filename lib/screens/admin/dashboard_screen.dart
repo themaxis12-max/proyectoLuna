@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'dart:math' as math;
 
@@ -12,8 +13,6 @@ import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 10;
 
 /// Paleta local del "Inicio / Resumen Operativo" (diseño Stitch).
 class _P {
@@ -35,7 +34,7 @@ class _P {
 
 TextStyle _serif(double size, {Color color = _P.text, FontWeight? weight}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size < _minFont ? _minFont : size,
+      fontSize: size,
       color: color,
       fontWeight: weight ?? FontWeight.w500,
     );
@@ -48,7 +47,7 @@ TextStyle _sans(
   FontStyle? style,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -152,6 +151,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         .where(spaData.hasLeaveConflict)
                         .length,
                   ),
+                  // Cobros en efectivo por confirmar y citas sin
+                  // especialista tras un permiso: requieren a la
+                  // administración.
+                  _AttentionCard(spa: spaData),
                   const SizedBox(height: 16),
                   _buildTodayCard(
                     context,
@@ -202,7 +205,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(width: 5),
-            Expanded(
+            // Con la letra mínima de 12 px pueden no caber los dos textos
+            // completos: se recortan en vez de desbordarse.
+            Flexible(
               child: Text(
                 '$completed completadas',
                 maxLines: 1,
@@ -210,12 +215,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style: _sans(8.5, color: _P.text, weight: FontWeight.w600),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
+            const Spacer(),
             Flexible(
               child: Text(
                 '$pending pendientes',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
                 style: _sans(8.5, color: _P.text, weight: FontWeight.w500),
               ),
             ),
@@ -267,9 +274,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(width: 6),
-            _LinkText(
-              label: 'Revisar bandeja →',
-              onTap: () => widget.onNavigateTab?.call(6),
+            Flexible(
+              child: _LinkText(
+                label: 'Revisar bandeja →',
+                onTap: () => widget.onNavigateTab?.call(6),
+              ),
             ),
           ],
         ),
@@ -594,12 +603,12 @@ class _WelcomeCard extends StatelessWidget {
                   'CENTRO DE MANDO OPERATIVO',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                style: _sans(
-                  7.5,
-                  color: _P.text,
-                  weight: FontWeight.w700,
-                  spacing: 0.4,
-                ),
+                  style: _sans(
+                    7.5,
+                    color: _P.text,
+                    weight: FontWeight.w700,
+                    spacing: 0.4,
+                  ),
                 ),
               ),
             ],
@@ -811,16 +820,27 @@ class _KpiCardState extends State<_KpiCard> {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      widget.value,
-                      style: _serif(
-                        24,
-                        color: widget.valueColor,
-                        weight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        widget.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _serif(
+                          24,
+                          color: widget.valueColor,
+                          weight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Text(widget.valueLabel, style: _sans(10, color: _P.text)),
+                    Flexible(
+                      child: Text(
+                        widget.valueLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _sans(10, color: _P.text),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -857,6 +877,8 @@ class _LinkTextState extends State<_LinkText> {
         onTap: widget.onTap,
         child: Text(
           widget.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: _sans(8.5, color: _P.rose, weight: FontWeight.w600).copyWith(
             decoration: _hover ? TextDecoration.underline : null,
             decorationColor: _P.rose,
@@ -1085,7 +1107,8 @@ class _AppointmentRowState extends State<_AppointmentRow> {
     } else if (apt.amountPaid > 0) {
       icon = Icons.pie_chart_outline;
       color = _P.textSoft;
-      text = 'Anticipo (${money.format(apt.amountPaid)}/${money.format(apt.totalAmount)})';
+      text =
+          'Anticipo (${money.format(apt.amountPaid)}/${money.format(apt.totalAmount)})';
     } else {
       icon = Icons.remove_circle_outline;
       color = _P.red;
@@ -1414,6 +1437,119 @@ class _UpcomingCardState extends State<_UpcomingCard> {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tareas que esperan a la administración: efectivo que cobraron las
+/// especialistas y falta confirmar, y citas que quedaron sin especialista
+/// al aprobar un permiso. Cada fila abre el detalle de la cita, donde se
+/// resuelve. No se muestra si no hay nada pendiente.
+class _AttentionCard extends StatelessWidget {
+  const _AttentionCard({required this.spa});
+
+  final SpaDataService spa;
+
+  @override
+  Widget build(BuildContext context) {
+    final cash = spa.paymentsToValidate;
+    final reassign =
+        spa.appointments
+            .where(
+              (a) =>
+                  a.needsReassignment &&
+                  (a.status == 'Pendiente' || a.status == 'Confirmada'),
+            )
+            .toList()
+          ..sort((a, b) {
+            final d = a.date.compareTo(b.date);
+            return d != 0 ? d : a.time.compareTo(b.time);
+          });
+    if (cash.isEmpty && reassign.isEmpty) return const SizedBox.shrink();
+
+    Widget row(IconData icon, Color color, String text, AppointmentModel a) =>
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => AppointmentModals.showAppointmentDetail(context, spa, a),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(text, style: _sans(13, color: _P.text)),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: _P.textSoft),
+              ],
+            ),
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFDE68A)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.notification_important_outlined,
+                  size: 20,
+                  color: Color(0xFF92400E),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Pendientes de la administración',
+                  style: _serif(17, color: const Color(0xFF78350F)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final c in cash.take(5))
+              row(
+                Icons.hourglass_top_rounded,
+                const Color(0xFF92400E),
+                'Confirmar ${money.format(c.payment.amount)} en efectivo de '
+                '${c.appointment.clientName} '
+                '(cobró ${c.appointment.workerName}, '
+                '${DateFormat('dd/MM').format(c.payment.date)})',
+                c.appointment,
+              ),
+            if (cash.length > 5)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 2),
+                child: Text(
+                  'y ${cash.length - 5} cobro(s) más por validar.',
+                  style: _sans(12, color: _P.textSoft),
+                ),
+              ),
+            for (final a in reassign.take(5))
+              row(
+                Icons.person_search_outlined,
+                _P.red,
+                'Asignar especialista: ${a.clientName}, ${a.serviceName} '
+                '(${DateFormat('dd/MM').format(a.date)} ${a.time})',
+                a,
+              ),
+            if (reassign.length > 5)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 2),
+                child: Text(
+                  'y ${reassign.length - 5} cita(s) más por reasignar.',
+                  style: _sans(12, color: _P.textSoft),
+                ),
+              ),
           ],
         ),
       ),

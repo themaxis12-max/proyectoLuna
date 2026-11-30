@@ -97,7 +97,18 @@ Deno.serve(async (req) => {
     return fail("updateUserById", error);
   }
 
-  // 4. Quien tuviera la sesión abierta queda fuera (función en la base,
+  // 4. La contraseña la puso la administración: se pide cambiarla al entrar
+  //    (migración reglas_del_equipo).
+  const { error: flagError } = await db
+    .from("perfiles")
+    .update({ debe_cambiar_contrasena: true })
+    .eq("id", trabajador.perfil_id);
+  if (flagError) {
+    // La contraseña ya cambió: se avisa en el registro sin fallar.
+    console.error("restablecer-contrasena-trabajador: marcar cambio obligatorio", flagError);
+  }
+
+  // 5. Quien tuviera la sesión abierta queda fuera (función en la base,
   //    migración guardado_en_un_paso).
   const { error: signOutError } = await db.rpc("cerrar_sesiones_usuario", {
     p_user_id: trabajador.perfil_id,

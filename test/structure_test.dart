@@ -145,17 +145,20 @@ void main() {
   });
 
   group('Datos que se envían a la base', () {
-    test('guardar_trabajador lleva jornada, servicios y si cambia la cuenta', () {
-      final w = demoSpaData().workers.first.copyWith(
-        workingHours: '09:00 - 18:00',
-      );
-      final p = workerParams(w, serviceIds: const ['s1'], linkChanged: false);
-      expect(p['p_id'], w.id);
-      expect(p['p_hora_inicio'], '09:00:00');
-      expect(p['p_hora_fin'], '18:00:00');
-      expect(p['p_servicios'], ['s1']);
-      expect(p['p_cambiar_perfil'], isFalse);
-    });
+    test(
+      'guardar_trabajador lleva jornada, servicios y si cambia la cuenta',
+      () {
+        final w = demoSpaData().workers.first.copyWith(
+          workingHours: '09:00 - 18:00',
+        );
+        final p = workerParams(w, serviceIds: const ['s1'], linkChanged: false);
+        expect(p['p_id'], w.id);
+        expect(p['p_hora_inicio'], '09:00:00');
+        expect(p['p_hora_fin'], '18:00:00');
+        expect(p['p_servicios'], ['s1']);
+        expect(p['p_cambiar_perfil'], isFalse);
+      },
+    );
 
     test('guardar_promocion usa los mismos campos que la tabla', () {
       final promo = PromotionModel(
@@ -275,7 +278,7 @@ void main() {
 }
 
 void receiptTests() {
-  testWidgets('"Ver comprobante" muestra la vista previa del ticket', (
+  testWidgets('"Imprimir comprobante" muestra la vista previa del ticket', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1366, 900));
@@ -297,9 +300,10 @@ void receiptTests() {
     );
     await tester.tap(find.text('abrir'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver comprobante'));
+    await tester.tap(find.text('Imprimir comprobante'));
     await tester.pumpAndSettle();
-    expect(find.text('LUNA SPA'), findsOneWidget);
+    expect(find.text('Luna Spa'), findsOneWidget);
+    expect(find.text('Comprobante de atención'), findsWidgets);
     expect(find.text(apt.clientName), findsWidgets);
     expect(tester.takeException(), isNull);
   });

@@ -8,10 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../core/utils/format.dart';
 import '../core/utils/format.dart' as fmt;
 import '../core/utils/ids.dart';
+import '../data/db_mappers.dart' show paymentMethodToDb;
 import '../data/spa_repository.dart';
 import '../models/appointment_model.dart';
 import '../models/appointment_status.dart';
 import '../models/client_model.dart';
+import '../models/client_package_model.dart';
 import '../models/service_model.dart';
 import '../models/worker_model.dart';
 import '../models/schedule_request_model.dart';
@@ -93,6 +95,7 @@ class SpaDataService extends ChangeNotifier {
     if (repository == null) {
       _categories = [];
       _staffAccounts = [];
+      _packages = [];
       loadData(
         clients: const [],
         services: const [],
@@ -159,6 +162,7 @@ class SpaDataService extends ChangeNotifier {
         ...byId.values, // citas nuevas
       ];
       _recountVisits();
+      _recountPackages();
       _lastRefresh = SpaClock.now();
       notifyListeners();
     } catch (_) {
@@ -233,6 +237,220 @@ class SpaDataService extends ChangeNotifier {
 
   List<String> _categories = [];
   List<StaffAccount> _staffAccounts = [];
+  List<ClientPackageModel> _packages = [];
+
+  /// La sesión abierta es de la administración. Con una especialista, el
+  /// efectivo que cobra queda por validar (la base aplica la misma regla).
+  bool adminSession = true;
+
+  // --- COBROS POR VALIDAR Y REEMBOLSOS ---
+
+  /// Cobros en efectivo de especialistas que la administración aún no
+  /// confirma, con su cita (del más antiguo al más reciente).
+  List<({AppointmentModel appointment, PaymentModel payment})>
+  get paymentsToValidate => [
+    for (final a in _appointments)
+      for (final p in a.payments)
+        if (p.pendingValidation) (appointment: a, payment: p),
+  ]..sort((x, y) => x.payment.date.compareTo(y.payment.date));
+
+  /// Confirma ([approve]) o rechaza un cobro por validar. Al rechazarlo deja
+  /// de contar y la cita vuelve a tener ese saldo. Devuelve null si se
+  /// aplicó, o el motivo.
+  String? resolveCashPayment(String paymentId, {required bool approve}) {
+    final index = _appointments.indexWhere(
+      (a) => a.payments.any((p) => p.id == paymentId && p.pendingValidation),
+    );
+    if (index == -1) return 'Ese cobro ya no está por validar.';
+    final apt = _appointments[index];
+    final payment = apt.payments.firstWhere((p) => p.id == paymentId);
+    _appointments[index] = apt.copyWith(
+      payments: [
+        for (final p in apt.payments)
+          if (p.id != paymentId)
+            p
+          else if (approve)
+            p.copyWith(pendingValidation: false),
+      ],
+      amountPaid: approve
+          ? apt.amountPaid
+          : AppointmentModel.roundCents(
+              apt.amountPaid - payment.signedAmount,
+            ).clamp(0.0, apt.totalAmount).toDouble(),
+    );
+    notifyListeners();
+    _persist((r) => r.resolveCashPayment(paymentId, approve: approve));
+    return null;
+  }
+
+  /// Devuelve dinero a la clienta (solo administración). Resta de lo
+  /// pagado; no puede superar lo cobrado. Se permite también en citas
+  /// cerradas o canceladas. Devuelve null si se registró, o el motivo.
+  String? registerRefund({
+    required String appointmentId,
+    required double amount,
+    required String paymentMethod,
+    String? notes,
+  }) {
+    final index = _appointments.indexWhere((a) => a.id == appointmentId);
+    if (index == -1) return 'La cita ya no existe.';
+    final apt = _appointments[index];
+    amount = AppointmentModel.roundCents(amount);
+    if (amount <= 0) return 'El monto debe ser mayor a \$0.';
+    if (amount > apt.amountPaid) {
+      return 'El reembolso no puede superar lo cobrado '
+          '(${money.format(apt.amountPaid)}).';
+    }
+    final refund = PaymentModel(
+      id: newId(),
+      appointmentId: appointmentId,
+      amount: amount,
+      paymentMethod: paymentMethod,
+      type: 'Reembolso',
+      date: SpaClock.now(),
+      receiptNumber: 'REM-${SpaClock.now().millisecondsSinceEpoch % 100000}',
+      notes: notes,
+    );
+    _appointments[index] = apt.copyWith(
+      payments: [...apt.payments, refund],
+      amountPaid: AppointmentModel.roundCents(apt.amountPaid - amount),
+    );
+    notifyListeners();
+    _persist((r) => r.registerPayment(refund));
+    return null;
+  }
+
+  /// Citas por atender (pendientes o confirmadas, de hoy en adelante) de la
+  /// especialista [workerName], de la más próxima a la más lejana.
+  List<AppointmentModel> upcomingFor(String workerName) {
+    final today = SpaClock.today();
+    return _appointments
+        .where(
+          (a) =>
+              a.workerName == workerName &&
+              !a.date.isBefore(today) &&
+              (a.status == AppointmentStatus.pending ||
+                  a.status == AppointmentStatus.confirmed),
+        )
+        .toList()
+      ..sort((a, b) {
+        final d = a.date.compareTo(b.date);
+        return d != 0 ? d : a.time.compareTo(b.time);
+      });
+  }
+
+  // --- PAQUETES DE SERVICIOS ---
+
+  /// Paquetes vendidos a clientes (del más reciente al más antiguo).
+  List<ClientPackageModel> get packages => UnmodifiableListView(_packages);
+
+  /// Paquetes del cliente [clientId].
+  List<ClientPackageModel> packagesOf(String clientId) =>
+      _packages.where((p) => p.clientId == clientId).toList();
+
+  /// Paquetes del cliente con sesiones disponibles de [serviceName].
+  List<ClientPackageModel> usablePackagesFor(
+    String clientId,
+    String serviceName,
+  ) => _packages
+      .where(
+        (p) =>
+            p.clientId == clientId &&
+            p.active &&
+            p.remainingFor(serviceName) > 0,
+      )
+      .toList();
+
+  /// Promociones (no paquetes) que se pueden aplicar a una cita de
+  /// [serviceName] el día [date].
+  List<PromotionModel> applicablePromotionsFor(
+    String serviceName,
+    DateTime date,
+  ) => _promotions.where((p) => p.appliesTo(serviceName, date)).toList();
+
+  /// Vende la promoción tipo paquete [promotion] al cliente [client]. El
+  /// pago es por el total al venderlo. Devuelve null si se vendió, o el
+  /// motivo.
+  String? sellPackage({
+    required ClientModel client,
+    required PromotionModel promotion,
+    required String paymentMethod,
+    String? reference,
+  }) {
+    if (!promotion.isPackage) return 'La promoción no es un paquete.';
+    if (promotion.status != 'Activa') return 'El paquete no está activo.';
+    final items = [
+      for (final name in promotion.serviceNames)
+        if (_services.where((s) => s.name == name).firstOrNull case final s?)
+          PackageItem(
+            serviceId: s.id,
+            serviceName: s.name,
+            sessions: promotion.sessionsFor(name),
+          ),
+    ];
+    if (items.isEmpty) return 'El paquete no tiene servicios.';
+    final sold = ClientPackageModel(
+      id: newId(),
+      clientId: client.id,
+      promotionId: promotion.id,
+      name: promotion.name,
+      price: promotion.finalPrice,
+      paymentMethod: paymentMethod,
+      soldAt: SpaClock.now(),
+      items: items,
+    );
+    _packages.insert(0, sold);
+    notifyListeners();
+    _persist(
+      (r) => r.sellPackage(
+        id: sold.id,
+        clientId: client.id,
+        promotionId: promotion.id,
+        method: paymentMethod,
+        reference: reference,
+      ),
+    );
+    return null;
+  }
+
+  /// La cita [appointmentId] usa una sesión del paquete [packageId] (null:
+  /// deja de usarla y la sesión vuelve al paquete).
+  void setAppointmentPackage(String appointmentId, String? packageId) {
+    final index = _appointments.indexWhere((a) => a.id == appointmentId);
+    if (index == -1) return;
+    final apt = _appointments[index];
+    if (apt.packageId == packageId) return;
+    _appointments[index] = packageId == null
+        ? apt.copyWith(clearPackage: true)
+        : apt.copyWith(packageId: packageId);
+    _recountPackages();
+    notifyListeners();
+    _persist((r) => r.setAppointmentPackage(appointmentId, packageId));
+  }
+
+  /// Recalcula las sesiones usadas de cada paquete con las citas en
+  /// memoria (las canceladas devuelven su sesión).
+  void _recountPackages() {
+    _packages = [
+      for (final p in _packages)
+        p.copyWith(
+          items: [
+            for (final i in p.items)
+              i.withUsed(
+                _appointments
+                    .where(
+                      (a) =>
+                          a.packageId == p.id &&
+                          a.status != AppointmentStatus.cancelled &&
+                          (a.serviceId == i.serviceId ||
+                              a.serviceName == i.serviceName),
+                    )
+                    .length,
+              ),
+          ],
+        ),
+    ];
+  }
 
   /// Categorías por omisión cuando no hay base conectada o aún no tiene.
   static const defaultCategories = [
@@ -344,6 +562,7 @@ class SpaDataService extends ChangeNotifier {
       if (s.cabins.isNotEmpty) _cabins = [...s.cabins];
       _categories = [...s.categories];
       _staffAccounts = [...s.staffAccounts];
+      _packages = [...s.packages];
       _lastRefresh = SpaClock.now();
       _loadError = null;
     } catch (e) {
@@ -383,6 +602,12 @@ class SpaDataService extends ChangeNotifier {
     if (e is PostgrestException) {
       if (e.message.contains('citas_cabina_sin_traslape')) {
         return 'la cabina ya está ocupada en ese horario.';
+      }
+      if (e.message.contains('trabajadores_nombre_unico')) {
+        return 'ya existe una especialista con ese nombre.';
+      }
+      if (e.message.contains('servicios_nombre_unico')) {
+        return 'ya existe un servicio con ese nombre.';
       }
       if (e.code == '42501') return 'tu cuenta no tiene permiso para hacerlo.';
       return e.message;
@@ -502,8 +727,22 @@ class SpaDataService extends ChangeNotifier {
   }
 
   void _savePromotion(PromotionModel promo) {
-    final serviceIds = _serviceIdsOf(promo.serviceNames);
-    _persist((r) => r.savePromotion(promo, serviceIds: serviceIds));
+    // Ids y sesiones en el mismo orden (se omiten servicios que ya no existen).
+    final serviceIds = <String>[];
+    final sessions = <int>[];
+    for (final name in promo.serviceNames) {
+      final s = _services.where((s) => s.name == name).firstOrNull;
+      if (s == null) continue;
+      serviceIds.add(s.id);
+      sessions.add(promo.sessionsFor(name));
+    }
+    _persist(
+      (r) => r.savePromotion(
+        promo,
+        serviceIds: serviceIds,
+        sessions: promo.isPackage ? sessions : null,
+      ),
+    );
   }
 
   /// Altera el estado de la promoción y devuelve el nuevo estado. Una
@@ -589,7 +828,14 @@ class SpaDataService extends ChangeNotifier {
   bool _replaceAppointment(AppointmentModel updated) {
     final index = _appointments.indexWhere((a) => a.id == updated.id);
     if (index == -1) return false;
-    final wasFinished = _appointments[index].status == AppointmentStatus.finished;
+    final previous = _appointments[index];
+    final wasFinished = previous.status == AppointmentStatus.finished;
+    // Asignarle otra especialista resuelve la marca "por reasignar" (la
+    // base hace lo mismo en guardar_cita).
+    if (previous.needsReassignment &&
+        previous.workerName != updated.workerName) {
+      updated = updated.copyWith(needsReassignment: false);
+    }
     _appointments[index] = updated;
     // Al finalizar la atención se registra la visita en la ficha de la
     // clienta (por id si la cita lo tiene; si no, por nombre).
@@ -629,8 +875,12 @@ class SpaDataService extends ChangeNotifier {
       final worker = workerName == null
           ? null
           : _workers.where((w) => w.name == workerName).firstOrNull;
+      final previous = _appointments[index];
       // Se conserva el estado: reagendar no confirma una cita sin anticipo.
-      _appointments[index] = _appointments[index].copyWith(
+      _appointments[index] = previous.copyWith(
+        needsReassignment:
+            previous.needsReassignment &&
+            (worker == null || worker.name == previous.workerName),
         date: DateTime(newDate.year, newDate.month, newDate.day),
         time: newTime,
         workerName: worker?.name,
@@ -655,7 +905,13 @@ class SpaDataService extends ChangeNotifier {
         cancellationReason: reason,
       );
       notifyListeners();
-      _persist((r) => r.setAppointmentStatus(id, AppointmentStatus.cancelled, reason: reason));
+      _persist(
+        (r) => r.setAppointmentStatus(
+          id,
+          AppointmentStatus.cancelled,
+          reason: reason,
+        ),
+      );
     }
   }
 
@@ -663,7 +919,8 @@ class SpaDataService extends ChangeNotifier {
   /// Devuelve la hora registrada, o null si la cita no puede iniciarse.
   String? startAppointment(String id) {
     final index = _appointments.indexWhere((a) => a.id == id);
-    if (index == -1 || _appointments[index].status != AppointmentStatus.confirmed) {
+    if (index == -1 ||
+        _appointments[index].status != AppointmentStatus.confirmed) {
       return null;
     }
     final time = nowHm();
@@ -682,9 +939,13 @@ class SpaDataService extends ChangeNotifier {
     final index = _appointments.indexWhere((a) => a.id == id);
     if (index == -1) return null;
     final apt = _appointments[index];
-    if (apt.status != AppointmentStatus.inProgress || apt.balanceDue > 0) return null;
+    if (apt.status != AppointmentStatus.inProgress || apt.balanceDue > 0) {
+      return null;
+    }
     final time = nowHm();
-    _replaceAppointment(apt.copyWith(status: AppointmentStatus.finished, finishedAt: time));
+    _replaceAppointment(
+      apt.copyWith(status: AppointmentStatus.finished, finishedAt: time),
+    );
     _persist((r) => r.finishAppointment(id));
     return time;
   }
@@ -693,7 +954,10 @@ class SpaDataService extends ChangeNotifier {
   /// se hace con [cancelAppointment] para registrar el motivo.
   static const _transitions = {
     AppointmentStatus.pending: {AppointmentStatus.confirmed},
-    AppointmentStatus.confirmed: {AppointmentStatus.pending, AppointmentStatus.inProgress},
+    AppointmentStatus.confirmed: {
+      AppointmentStatus.pending,
+      AppointmentStatus.inProgress,
+    },
     AppointmentStatus.inProgress: {AppointmentStatus.finished},
   };
 
@@ -736,7 +1000,8 @@ class SpaDataService extends ChangeNotifier {
   String? changeStatus(String id, String newStatus) {
     final apt = _appointments.where((a) => a.id == id).firstOrNull;
     if (apt == null) return 'La cita ya no existe.';
-    if (apt.status == AppointmentStatus.finished || apt.status == AppointmentStatus.cancelled) {
+    if (apt.status == AppointmentStatus.finished ||
+        apt.status == AppointmentStatus.cancelled) {
       return 'Esta cita ya está cerrada.';
     }
     if (newStatus == AppointmentStatus.cancelled) {
@@ -784,7 +1049,8 @@ class SpaDataService extends ChangeNotifier {
       final current = _appointments[index];
       amount = AppointmentModel.roundCents(amount);
       if (amount <= 0) return 'El monto debe ser mayor a \$0.';
-      if (current.status == AppointmentStatus.finished || current.status == AppointmentStatus.cancelled) {
+      if (current.status == AppointmentStatus.finished ||
+          current.status == AppointmentStatus.cancelled) {
         return 'No se puede cobrar una cita cerrada.';
       }
       if (amount > current.balanceDue) {
@@ -803,6 +1069,10 @@ class SpaDataService extends ChangeNotifier {
         date: SpaClock.now(),
         receiptNumber: 'REC-${SpaClock.now().millisecondsSinceEpoch % 100000}',
         notes: notes,
+        // El efectivo que cobra una especialista lo confirma la
+        // administración (misma regla que registrar_pago en la base).
+        pendingValidation:
+            !adminSession && paymentMethodToDb(paymentMethod) == 'efectivo',
       );
 
       final updatedPayments = List<PaymentModel>.from(current.payments)
@@ -1261,23 +1531,26 @@ class SpaDataService extends ChangeNotifier {
         return 'No se encontró a la sustituta $reassignedWorkerName.';
       }
       for (final c in leaveConflicts(_scheduleRequests[index])) {
-        if (c.status != AppointmentStatus.pending && c.status != AppointmentStatus.confirmed) continue;
+        if (c.status != AppointmentStatus.pending &&
+            c.status != AppointmentStatus.confirmed) {
+          continue;
+        }
         final busy =
             findScheduleConflict(
-              date: c.date,
-              time: c.time,
-              durationMinutes: c.durationMinutes,
-              workerName: substitute.name,
-              ignoreId: c.id,
-            ) !=
-            null ||
+                  date: c.date,
+                  time: c.time,
+                  durationMinutes: c.durationMinutes,
+                  workerName: substitute.name,
+                  ignoreId: c.id,
+                ) !=
+                null ||
             findApprovedLeave(
-              date: c.date,
-              time: c.time,
-              durationMinutes: c.durationMinutes,
-              workerName: substitute.name,
-            ) !=
-            null;
+                  date: c.date,
+                  time: c.time,
+                  durationMinutes: c.durationMinutes,
+                  workerName: substitute.name,
+                ) !=
+                null;
         if (busy) {
           return '${substitute.name} no está libre el '
               '${c.date.day}/${c.date.month} a las ${c.time}.';
@@ -1318,6 +1591,24 @@ class SpaDataService extends ChangeNotifier {
             reassigned.add(a.id);
           }
         }
+      } else {
+        // Sin sustituta: las citas afectadas quedan "por reasignar" para
+        // asignarles otra especialista después.
+        final ids = leaveConflicts(req).map((a) => a.id).toSet();
+        for (var i = 0; i < _appointments.length; i++) {
+          final a = _appointments[i];
+          if (!ids.contains(a.id) ||
+              (a.status != AppointmentStatus.pending &&
+                  a.status != AppointmentStatus.confirmed)) {
+            continue;
+          }
+          _appointments[i] = a.copyWith(
+            needsReassignment: true,
+            notes: '${a.notes} [Por reasignar: permiso de ${req.workerName}]'
+                .trim(),
+          );
+          reassigned.add(a.id);
+        }
       }
 
       _scheduleRequests[index] = req.copyWith(
@@ -1328,6 +1619,8 @@ class SpaDataService extends ChangeNotifier {
       _adminNotes.add(
         reassignedWorkerName != null
             ? '${req.workerName} reasignada a $reassignedWorkerName'
+            : reassigned.isNotEmpty
+            ? '${req.workerName}: ${reassigned.length} cita(s) por reasignar'
             : '${req.workerName}: aprobación directa sin conflicto de agenda',
       );
       notifyListeners();

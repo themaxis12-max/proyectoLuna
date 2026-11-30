@@ -62,7 +62,9 @@ class StatCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: iconBgColor ?? AppColors.primaryContainer.withOpacity(0.4),
+                  color:
+                      iconBgColor ??
+                      AppColors.primaryContainer.withOpacity(0.4),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -87,7 +89,9 @@ class StatCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  isTrendPositive ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                  isTrendPositive
+                      ? Icons.trending_up_rounded
+                      : Icons.trending_down_rounded,
                   size: 16,
                   color: isTrendPositive ? AppColors.tertiary : AppColors.error,
                 ),
@@ -100,7 +104,9 @@ class StatCard extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: isTrendPositive ? AppColors.tertiary : AppColors.error,
+                      color: isTrendPositive
+                          ? AppColors.tertiary
+                          : AppColors.error,
                     ),
                   ),
                 ),

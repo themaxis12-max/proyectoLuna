@@ -1,6 +1,7 @@
 class WorkerModel {
   final String id;
   final String name;
+
   /// Puesto, e.g. 'Terapeuta Holística Senior'.
   final String roleName;
   final String email;

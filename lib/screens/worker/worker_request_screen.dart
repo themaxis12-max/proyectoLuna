@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +11,6 @@ import '../../services/auth_service.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/hover_widgets.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Trabajador - Solicitar Horario Fuera").
 abstract final class _P {
@@ -43,7 +42,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -51,7 +50,7 @@ TextStyle _sans(
 );
 
 TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: size,
   color: _P.text,
   fontWeight: FontWeight.w600,
 );

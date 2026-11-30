@@ -27,8 +27,13 @@ class SupabaseSpaRepository implements SpaRepository {
 
   static const _appointmentSelect =
       '*, clientes(id, nombre, telefono, email), cabinas(nombre), pagos(*), '
+      'paquete_consumos(paquete_id), '
       'cita_servicios(inicio, precio_acordado, duracion_min, servicio_id, trabajador_id, '
       'servicios(nombre, categorias_servicio(nombre)), trabajadores(nombre))';
+
+  static const _packageSelect =
+      '*, paquete_cliente_servicios(servicio_id, sesiones, servicios(nombre)), '
+      'paquete_consumos(servicio_id, cita_id)';
 
   static const _requestSelect =
       '*, trabajador:trabajadores!solicitudes_horario_trabajador_id_fkey(nombre, puesto), '
@@ -58,7 +63,7 @@ class SupabaseSpaRepository implements SpaRepository {
           .order('creado_en', ascending: false),
       _db
           .from('promociones')
-          .select('*, promocion_servicios(servicios(nombre))')
+          .select('*, promocion_servicios(sesiones, servicios(nombre))')
           .order('creado_en', ascending: false),
       _db
           .from('pagos_personal')
@@ -77,6 +82,11 @@ class SupabaseSpaRepository implements SpaRepository {
           .select('id, nombre, activo')
           .eq('rol', 'trabajador')
           .order('nombre'),
+      // Paquetes vendidos (solo los ve la administración).
+      _db
+          .from('paquetes_cliente')
+          .select(_packageSelect)
+          .order('vendido_en', ascending: false),
     ]);
 
     final cabins = results[7] as List<Row>;
@@ -148,6 +158,7 @@ class SupabaseSpaRepository implements SpaRepository {
             active: p['activo'] != false,
           ),
       ],
+      packages: (results[11] as List<Row>).map(clientPackageFromRow).toList(),
     );
   }
 
@@ -217,7 +228,7 @@ class SupabaseSpaRepository implements SpaRepository {
         : payload.oldRecord;
     final id = switch (payload.table) {
       'citas' => record['id'],
-      'cita_servicios' || 'pagos' => record['cita_id'],
+      'cita_servicios' || 'pagos' || 'paquete_consumos' => record['cita_id'],
       _ => null,
     };
     return SpaChange(payload.table, appointmentId: id is String ? id : null);
@@ -274,11 +285,14 @@ class SupabaseSpaRepository implements SpaRepository {
     WorkerModel worker, {
     required List<String> serviceIds,
     bool linkChanged = false,
-  }) => _db.rpc('guardar_trabajador', params: workerParams(
-    worker,
-    serviceIds: serviceIds,
-    linkChanged: linkChanged,
-  ));
+  }) => _db.rpc(
+    'guardar_trabajador',
+    params: workerParams(
+      worker,
+      serviceIds: serviceIds,
+      linkChanged: linkChanged,
+    ),
+  );
 
   @override
   Future<void> saveAppointment(AppointmentDraft d) async {
@@ -339,6 +353,38 @@ class SupabaseSpaRepository implements SpaRepository {
   );
 
   @override
+  Future<void> resolveCashPayment(String paymentId, {required bool approve}) =>
+      _db.rpc(
+        'resolver_cobro',
+        params: {'p_pago_id': paymentId, 'p_aprobar': approve},
+      );
+
+  @override
+  Future<void> sellPackage({
+    required String id,
+    required String clientId,
+    required String promotionId,
+    required String method,
+    String? reference,
+  }) => _db.rpc(
+    'vender_paquete',
+    params: {
+      'p_id': id,
+      'p_cliente_id': clientId,
+      'p_promocion_id': promotionId,
+      'p_metodo': paymentMethodToDb(method),
+      'p_referencia': emptyToNull(reference),
+    },
+  );
+
+  @override
+  Future<void> setAppointmentPackage(String appointmentId, String? packageId) =>
+      _db.rpc(
+        'usar_sesion_paquete',
+        params: {'p_cita_id': appointmentId, 'p_paquete_id': packageId},
+      );
+
+  @override
   Future<void> createScheduleRequest(ScheduleRequestModel r) {
     final range = requestRangeToDb(r);
     return _db.from('solicitudes_horario').insert({
@@ -374,9 +420,14 @@ class SupabaseSpaRepository implements SpaRepository {
   Future<void> savePromotion(
     PromotionModel promotion, {
     required List<String> serviceIds,
+    List<int>? sessions,
   }) => _db.rpc(
     'guardar_promocion',
-    params: promotionParams(promotion, serviceIds: serviceIds),
+    params: promotionParams(
+      promotion,
+      serviceIds: serviceIds,
+      sessions: sessions,
+    ),
   );
 
   @override

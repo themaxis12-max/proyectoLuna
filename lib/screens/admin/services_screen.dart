@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +11,6 @@ import '../../models/service_model.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/discard_guard.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Servicios - Catálogo y Promociones").
 abstract final class _P {
@@ -49,7 +48,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -57,7 +56,7 @@ TextStyle _sans(
 );
 
 TextStyle _serif(double size) => GoogleFonts.playfairDisplay(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: size,
   color: _P.text,
   fontWeight: FontWeight.w600,
 );
@@ -674,6 +673,10 @@ class _ServicesScreenState extends State<ServicesScreen> {
     var start = editing?.startDate ?? DateTime(now.year, now.month, now.day);
     var end = editing?.endDate ?? DateUtils.addDaysToDate(start, 30);
     final selected = {...?editing?.serviceNames};
+    // Sesiones de cada servicio en un paquete (por omisión, 1).
+    final sessions = {...?editing?.sessions};
+    int sessionsOf(String name) => (sessions[name] ?? 1).clamp(1, 99);
+    bool isPackage() => type == PromotionModel.packageType;
     // Al editar, los servicios guardados que ya no están activos se muestran
     // marcados "(inactivo)" para poder quitarlos (y siguen sumando mientras
     // estén marcados); los que ya no existen se muestran aparte y no suman.
@@ -686,9 +689,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
         .toList();
     String? error;
 
+    // En un paquete, el precio normal es el de todas sus sesiones.
     double normal() => catalog
         .where((s) => selected.contains(s.name))
-        .fold(0.0, (sum, s) => sum + s.price);
+        .fold(
+          0.0,
+          (sum, s) => sum + s.price * (isPackage() ? sessionsOf(s.name) : 1),
+        );
     double finalPrice() {
       final n = normal();
       final double off;
@@ -876,7 +883,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                             child: ListView(
                               shrinkWrap: true,
                               children: [
-                                for (final s in catalog)
+                                for (final s in catalog) ...[
                                   _checkRow(
                                     s.isActive
                                         ? s.name
@@ -889,6 +896,58 @@ class _ServicesScreenState extends State<ServicesScreen> {
                                     ),
                                     trailing: money.format(s.price),
                                   ),
+                                  // Paquete: cuántas sesiones de este
+                                  // servicio incluye.
+                                  if (isPackage() && selected.contains(s.name))
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        left: 32,
+                                        bottom: 4,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            'Sesiones incluidas:',
+                                            style: _caption(),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Una sesión menos',
+                                            visualDensity: VisualDensity.compact,
+                                            icon: const Icon(
+                                              Icons.remove_circle_outline,
+                                              size: 18,
+                                            ),
+                                            onPressed: sessionsOf(s.name) <= 1
+                                                ? null
+                                                : () => setModal(
+                                                    () => sessions[s.name] =
+                                                        sessionsOf(s.name) - 1,
+                                                  ),
+                                          ),
+                                          Text(
+                                            '${sessionsOf(s.name)}',
+                                            style: _sans(
+                                              13,
+                                              color: _P.text,
+                                              weight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Una sesión más',
+                                            visualDensity: VisualDensity.compact,
+                                            icon: const Icon(
+                                              Icons.add_circle_outline,
+                                              size: 18,
+                                            ),
+                                            onPressed: () => setModal(
+                                              () => sessions[s.name] =
+                                                  sessionsOf(s.name) + 1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
                                 for (final m in missing)
                                   _checkRow(
                                     '$m (ya no existe)',
@@ -1104,6 +1163,12 @@ class _ServicesScreenState extends State<ServicesScreen> {
                               endDate: end,
                               status: status,
                               conditions: conditions.text.trim(),
+                              sessions: isPackage()
+                                  ? {
+                                      for (final s in selected)
+                                        s: sessionsOf(s),
+                                    }
+                                  : const {},
                             ),
                           );
                           Navigator.of(ctx).pop();
@@ -1155,7 +1220,17 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 Text('SERVICIOS INCLUIDOS', style: _caption()),
                 const SizedBox(height: 4),
                 for (final s in p.serviceNames)
-                  Text('• $s', style: _sans(13, color: _P.text)),
+                  Text(
+                    p.isPackage ? '• $s × ${p.sessionsFor(s)} sesión(es)' : '• $s',
+                    style: _sans(13, color: _P.text),
+                  ),
+                if (p.isPackage) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Se vende desde la ficha del cliente (Clientes → Paquetes).',
+                    style: _caption(),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _pricesBlock(p),
                 const SizedBox(height: 14),

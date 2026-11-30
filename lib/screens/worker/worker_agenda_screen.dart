@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -10,8 +11,6 @@ import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
 import '../../widgets/hover_widgets.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Trabajador - Mi Agenda").
 abstract final class _P {
@@ -31,7 +30,7 @@ abstract final class _P {
   static const onTertiaryFixedVariant = Color(0xFF404B29);
   static const text = Color(0xFF0F1D29);
   static const textVariant = Color(0xFF534344);
-  static const outline = Color(0xFF7A6869); // contraste 4.5:1
+  static const outline = Color(0xFF857374);
   static const outlineVariant = Color(0xFFD7C1C2);
 }
 
@@ -42,7 +41,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -51,7 +50,7 @@ TextStyle _sans(
 
 TextStyle _serif(double size, {Color color = _P.text}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size < _minFont ? _minFont : size,
+      fontSize: size,
       color: color,
       fontWeight: FontWeight.w600,
     );
@@ -1748,7 +1747,10 @@ class _WorkerPaymentDialogState extends State<_WorkerPaymentDialog> {
     Navigator.of(context).pop();
     showWorkerToast(
       toastContext,
-      'Pago de ${money.format(amount)} registrado exitosamente ($label).',
+      label.toLowerCase().contains('efectivo')
+          ? 'Cobro de ${money.format(amount)} en efectivo registrado: queda '
+                'por validar hasta que la administración confirme que llegó a caja.'
+          : 'Pago de ${money.format(amount)} registrado exitosamente ($label).',
     );
   }
 

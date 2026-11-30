@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'dart:math' as math;
 
@@ -11,8 +12,6 @@ import '../../services/cash_summary.dart';
 import '../../services/spa_data_service.dart';
 import '../../widgets/desktop_top_bar.dart';
 import '../../widgets/modals/appointment_modals.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Paleta del diseño Stitch aprobado ("Reportes - Resumen Operativo y
 /// Financiero").
@@ -36,7 +35,7 @@ abstract final class _P {
   static const onErrorContainer = Color(0xFF93000A);
   static const text = Color(0xFF0F1D29);
   static const textVariant = Color(0xFF534344);
-  static const outline = Color(0xFF7A6869); // contraste 4.5:1
+  static const outline = Color(0xFF857374);
 }
 
 TextStyle _sans(
@@ -46,7 +45,7 @@ TextStyle _sans(
   double? spacing,
   double? height,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -55,7 +54,7 @@ TextStyle _sans(
 
 TextStyle _serif(double size, {Color color = _P.text}) =>
     GoogleFonts.playfairDisplay(
-      fontSize: size < _minFont ? _minFont : size,
+      fontSize: size,
       color: color,
       fontWeight: FontWeight.w600,
     );
@@ -130,7 +129,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
     Widget label(String t) => Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Text(t, style: _sans(12, color: _P.text, weight: FontWeight.w600)),
+      child: Text(
+        t,
+        style: _sans(12, color: _P.text, weight: FontWeight.w600),
+      ),
     );
 
     showDialog<void>(
@@ -177,7 +179,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Registrar pago a especialista', style: _title()),
+                              Text(
+                                'Registrar pago a especialista',
+                                style: _title(),
+                              ),
                               Text(
                                 'Asignar egreso por honorario o comisión',
                                 style: _caption(),
@@ -353,8 +358,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     };
     final last = DateUtils.addDaysToDate(to, -1);
     bool inPeriod(DateTime d) => !d.isBefore(from) && d.isBefore(to);
-    String long(DateTime d) =>
-        capWords(_longDateFormat.format(d));
+    String long(DateTime d) => capWords(_longDateFormat.format(d));
     final rangeLabel = '${long(from)} — ${long(last)}';
     String shortMonth(DateTime d) =>
         capWords(_shortMonthFormat.format(d).replaceAll('.', ''));
@@ -366,7 +370,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       });
     // Totales de caja del periodo (reglas en CashSummary, con pruebas).
     final staff = spa.staffPayments.where((p) => inPeriod(p.date)).toList();
-    final summary = CashSummary.of(all, staff);
+    final summary = CashSummary.of(
+      all,
+      staff,
+      packageSales: spa.packages.where((p) => inPeriod(p.soldAt)),
+    );
     final finished = summary.finished;
     final pending = summary.pending;
     final cancelled = summary.cancelled;
@@ -440,74 +448,144 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     const SizedBox(height: 14),
                     _rangeBar(rangeLabel),
                     const SizedBox(height: 14),
-                    grid([
-                      _kpi(Icons.calendar_today, _P.textVariant, _P.high.withValues(alpha: 0.6), 'Total Citas', '${all.length}', _P.text, _P.textVariant, 'Total programadas en periodo'),
-                      _kpi(Icons.check_circle_outline, _P.tertiary, _P.tertiaryFixed.withValues(alpha: 0.4), 'Finalizadas', '$finished', _P.tertiary, _P.tertiary, 'Atenciones ejecutadas con éxito'),
-                      _kpi(Icons.hourglass_top, _P.primary, _P.primaryFixed.withValues(alpha: 0.4), 'Pendientes / Conf.', '$pending', _P.primary, _P.primary, 'Agendadas por atender'),
-                      _kpi(Icons.cancel_outlined, _P.error, _P.errorContainer.withValues(alpha: 0.4), 'Canceladas', '$cancelled', _P.error, _P.error, 'Reservas anuladas'),
-                      _kpi(Icons.timelapse, _P.secondary, _P.secondaryContainer.withValues(alpha: 0.4), 'En Curso', '$inProgress', _P.secondary, _P.secondary, 'Atenciones en cabina activa'),
-                      _kpi(Icons.percent, _P.outline, _P.container, 'Tasa Cancelación', _pct(cancelled, all.length), _P.text, _P.textVariant, 'Canceladas sobre total'),
-                    ], kpiCols, 14),
-                    const SizedBox(height: 14),
-                    grid([
-                      _donutCard(
-                        icon: Icons.pie_chart_outline,
-                        title: 'Estado de las Citas',
-                        pill: '${all.length} citas',
-                        pillBg: _P.container,
-                        pillFg: _P.textVariant,
-                        subtitle:
-                            'Proporción de reservas atendidas, vigentes y anuladas en el ciclo',
-                        centerTop: Text('$finished', style: _serif(18)),
-                        centerBottom: Text('Finalizadas', style: _caption()),
-                        slices: [
-                          ('Finalizadas', finished, _P.tertiary, _P.text),
-                          ('Confirmadas / Pend.', pending, _P.primary, _P.text),
-                          ('En curso', inProgress, _P.secondary, _P.text),
-                          ('Canceladas', cancelled, _P.error, _P.error),
-                        ],
-                        total: all.length,
-                      ),
-                      _donutCard(
-                        icon: Icons.spa_outlined,
-                        title: 'Servicios Más Solicitados',
-                        pill:
-                            '${topServices.length} ${topServices.length == 1 ? 'Servicio Clave' : 'Servicios Clave'}',
-                        pillBg: _P.secondaryContainer,
-                        pillFg: _P.onSecondaryContainer,
-                        subtitle:
-                            'Distribución de demanda por tratamiento estrella en el periodo',
-                        centerTop: Text('Top Demanda', style: _caption()),
-                        centerBottom: Text(
-                          topServices.isEmpty
-                              ? '—'
-                              : topServices.first.key.split(' ').take(2).join(' '),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _sans(
-                            12,
-                            color: _P.primary,
-                            weight: FontWeight.w600,
-                          ),
+                    grid(
+                      [
+                        _kpi(
+                          Icons.calendar_today,
+                          _P.textVariant,
+                          _P.high.withValues(alpha: 0.6),
+                          'Total Citas',
+                          '${all.length}',
+                          _P.text,
+                          _P.textVariant,
+                          'Total programadas en periodo',
                         ),
-                        slices: [
-                          for (var i = 0; i < topServices.length; i++)
+                        _kpi(
+                          Icons.check_circle_outline,
+                          _P.tertiary,
+                          _P.tertiaryFixed.withValues(alpha: 0.4),
+                          'Finalizadas',
+                          '$finished',
+                          _P.tertiary,
+                          _P.tertiary,
+                          'Atenciones ejecutadas con éxito',
+                        ),
+                        _kpi(
+                          Icons.hourglass_top,
+                          _P.primary,
+                          _P.primaryFixed.withValues(alpha: 0.4),
+                          'Pendientes / Conf.',
+                          '$pending',
+                          _P.primary,
+                          _P.primary,
+                          'Agendadas por atender',
+                        ),
+                        _kpi(
+                          Icons.cancel_outlined,
+                          _P.error,
+                          _P.errorContainer.withValues(alpha: 0.4),
+                          'Canceladas',
+                          '$cancelled',
+                          _P.error,
+                          _P.error,
+                          'Reservas anuladas',
+                        ),
+                        _kpi(
+                          Icons.timelapse,
+                          _P.secondary,
+                          _P.secondaryContainer.withValues(alpha: 0.4),
+                          'En Curso',
+                          '$inProgress',
+                          _P.secondary,
+                          _P.secondary,
+                          'Atenciones en cabina activa',
+                        ),
+                        _kpi(
+                          Icons.percent,
+                          _P.outline,
+                          _P.container,
+                          'Tasa Cancelación',
+                          _pct(cancelled, all.length),
+                          _P.text,
+                          _P.textVariant,
+                          'Canceladas sobre total',
+                        ),
+                      ],
+                      kpiCols,
+                      14,
+                    ),
+                    const SizedBox(height: 14),
+                    grid(
+                      [
+                        _donutCard(
+                          icon: Icons.pie_chart_outline,
+                          title: 'Estado de las Citas',
+                          pill: '${all.length} citas',
+                          pillBg: _P.container,
+                          pillFg: _P.textVariant,
+                          subtitle:
+                              'Proporción de reservas atendidas, vigentes y anuladas en el ciclo',
+                          centerTop: Text('$finished', style: _serif(18)),
+                          centerBottom: Text('Finalizadas', style: _caption()),
+                          slices: [
+                            ('Finalizadas', finished, _P.tertiary, _P.text),
                             (
-                              topServices[i].key,
-                              topServices[i].value,
-                              const [
-                                _P.primary,
-                                _P.tertiary,
-                                _P.secondary,
-                                _P.outline,
-                              ][i],
+                              'Confirmadas / Pend.',
+                              pending,
+                              _P.primary,
                               _P.text,
                             ),
-                        ],
-                        total: topTotal,
-                      ),
-                    ], twoCols ? 2 : 1, 14),
+                            ('En curso', inProgress, _P.secondary, _P.text),
+                            ('Canceladas', cancelled, _P.error, _P.error),
+                          ],
+                          total: all.length,
+                        ),
+                        _donutCard(
+                          icon: Icons.spa_outlined,
+                          title: 'Servicios Más Solicitados',
+                          pill:
+                              '${topServices.length} ${topServices.length == 1 ? 'Servicio Clave' : 'Servicios Clave'}',
+                          pillBg: _P.secondaryContainer,
+                          pillFg: _P.onSecondaryContainer,
+                          subtitle:
+                              'Distribución de demanda por tratamiento estrella en el periodo',
+                          centerTop: Text('Top Demanda', style: _caption()),
+                          centerBottom: Text(
+                            topServices.isEmpty
+                                ? '—'
+                                : topServices.first.key
+                                      .split(' ')
+                                      .take(2)
+                                      .join(' '),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _sans(
+                              12,
+                              color: _P.primary,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                          slices: [
+                            for (var i = 0; i < topServices.length; i++)
+                              (
+                                topServices[i].key,
+                                topServices[i].value,
+                                const [
+                                  _P.primary,
+                                  _P.tertiary,
+                                  _P.secondary,
+                                  _P.outline,
+                                ][i],
+                                _P.text,
+                              ),
+                          ],
+                          total: topTotal,
+                        ),
+                      ],
+                      twoCols ? 2 : 1,
+                      14,
+                    ),
                     const SizedBox(height: 14),
                     _collections(
                       grid,
@@ -519,6 +597,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       card,
                       transfer,
                       income,
+                      summary.toValidate,
                     ),
                     const SizedBox(height: 14),
                     _result(grid, twoCols, income, expenses),
@@ -771,7 +850,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _pill(String text, Color bg, Color fg) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(99),
+    ),
     child: Text(text, style: _caption(color: fg)),
   );
 
@@ -917,6 +999,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     double card,
     double transfer,
     double income,
+    double toValidate,
   ) {
     Widget method(IconData icon, Color bg, Color fg, String label, double v) =>
         Container(
@@ -1110,6 +1193,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   'El importe total de las citas no equivale necesariamente al dinero recibido en caja.',
                               style: _caption(),
                             ),
+                            if (toValidate > 0)
+                              TextSpan(
+                                text:
+                                    ' Además hay ${money.format(toValidate)} '
+                                    'en efectivo cobrado por especialistas que '
+                                    'falta confirmar (no se cuenta en caja).',
+                                style: _caption().copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF92400E),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -1158,7 +1252,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
           label: 'Ganancia después de gastos',
           icon: Icons.savings_outlined,
           value: money.format(income - expenses),
-          foot: 'Margen operativo disponible (Ingresos recibidos menos gastos).',
+          foot:
+              'Margen operativo disponible (Ingresos recibidos menos gastos).',
           bg: _P.tertiaryFixed.withValues(alpha: 0.4),
           border: _P.tertiary.withValues(alpha: 0.2),
           labelColor: _P.tertiary,
@@ -1229,11 +1324,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _statusBadge(String status) {
     final (Color bg, Color fg, Color dot) = switch (status) {
-      'Finalizada' || 'Pagado' => (
-        _P.tertiaryFixed,
-        _P.onTertiaryFixedVariant,
-        _P.tertiary,
-      ),
+      'Finalizada' ||
+      'Pagado' => (_P.tertiaryFixed, _P.onTertiaryFixedVariant, _P.tertiary),
       'En curso' => (
         _P.secondaryContainer,
         _P.onSecondaryContainer,
@@ -1282,16 +1374,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ),
   );
 
-  Widget _cell(String text, {Color color = _P.textVariant, FontWeight? weight}) =>
-      Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Text(
-          text,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: _sans(13, color: color, weight: weight ?? FontWeight.w400),
-        ),
-      );
+  Widget _cell(
+    String text, {
+    Color color = _P.textVariant,
+    FontWeight? weight,
+  }) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: Text(
+      text,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: _sans(13, color: color, weight: weight ?? FontWeight.w400),
+    ),
+  );
 
   Widget _appointmentsTable(
     SpaDataService spa,
@@ -1418,7 +1513,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 children: [
-                  Expanded(flex: 3, child: _dateCell(rows[i].date, rows[i].time)),
+                  Expanded(
+                    flex: 3,
+                    child: _dateCell(rows[i].date, rows[i].time),
+                  ),
                   Expanded(
                     flex: 3,
                     child: _cell(

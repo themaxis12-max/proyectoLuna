@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,8 +8,6 @@ import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
 import '../../services/spa_data_service.dart';
 import 'appointment_form_dialog.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Diálogos de citas del diseño Stitch aprobado (pantalla Gestión de Citas):
 /// reagendar, registrar pago, cancelar y detalles.
@@ -56,7 +55,18 @@ class AppointmentModals {
     BuildContext context,
     SpaDataService spaData,
     AppointmentModel appointment,
-  ) => _show(context, _DetailDialog(apt: appointment));
+  ) => _show(context, _DetailDialog(spa: spaData, aptId: appointment.id));
+
+  // --- MODAL: REEMBOLSO ---
+  static void showRefundDialog(
+    BuildContext context,
+    SpaDataService spaData,
+    AppointmentModel appointment,
+  ) => _show(context, _RefundDialog(spa: spaData, apt: appointment));
+
+  // --- MODAL: COMPROBANTE ---
+  static void showReceipt(BuildContext context, AppointmentModel appointment) =>
+      _show(context, _ReceiptDialog(apt: appointment));
 }
 
 // ---- Estilo compartido ----------------------------------------------------
@@ -78,7 +88,7 @@ TextStyle _sans(
   double? spacing,
   TextDecoration? decoration,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -118,18 +128,22 @@ Widget _label(String text) => Padding(
   child: Text(text, style: _sans(11, weight: FontWeight.w600, spacing: 0.3)),
 );
 
-Widget _button(String label, Color bg, Color fg, VoidCallback onTap) => Material(
-  color: bg,
-  borderRadius: BorderRadius.circular(8),
-  child: InkWell(
-    borderRadius: BorderRadius.circular(8),
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Text(label, style: _sans(12, color: fg, weight: FontWeight.w600)),
-    ),
-  ),
-);
+Widget _button(String label, Color bg, Color fg, VoidCallback onTap) =>
+    Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(
+            label,
+            style: _sans(12, color: fg, weight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
 
 Widget _infoBox(List<Widget> children) => Container(
   padding: const EdgeInsets.all(14),
@@ -493,9 +507,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           children: [
             Expanded(child: _label('Monto a abonar (MXN)')),
             InkWell(
-              onTap: () => setState(
-                () => _amount.text = moneyInput(apt.balanceDue),
-              ),
+              onTap: () =>
+                  setState(() => _amount.text = moneyInput(apt.balanceDue)),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
@@ -643,7 +656,9 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: _sans(13, color: _text))),
+          Expanded(
+            child: Text(text, style: _sans(13, color: _text)),
+          ),
           Icon(icon, size: 16, color: _textVariant),
         ],
       ),
@@ -864,7 +879,10 @@ class _CancelDialog extends StatefulWidget {
 
 class _CancelDialogState extends State<_CancelDialog> {
   static const _reasons = [
-    ('Solicitud del cliente con anticipación', 'Solicitud del cliente con anticipación'),
+    (
+      'Solicitud del cliente con anticipación',
+      'Solicitud del cliente con anticipación',
+    ),
     ('Inasistencia / No show', 'Inasistencia / No show'),
     ('Emergencia médica de la especialista', 'Emergencia de especialista'),
     ('Reagendamiento para otra semana', 'Reagendamiento para otra fecha'),
@@ -1007,12 +1025,46 @@ class _CancelDialogState extends State<_CancelDialog> {
 // DETALLES DE LA CITA
 // -------------------------------------------------------------
 class _DetailDialog extends StatelessWidget {
-  const _DetailDialog({required this.apt});
+  const _DetailDialog({required this.spa, required this.aptId});
 
-  final AppointmentModel apt;
+  final SpaDataService spa;
+  final String aptId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    // Se reconstruye al validar un cobro o registrar un reembolso.
+    listenable: spa,
+    builder: (context, _) {
+      final apt = spa.appointments.where((a) => a.id == aptId).firstOrNull;
+      if (apt == null) {
+        return _Shell(
+          icon: Icons.receipt_long_outlined,
+          title: 'Cita no disponible',
+          subtitle: 'Se eliminó o ya no tienes acceso a ella.',
+          body: const [],
+          footer: [
+            _button(
+              'Cerrar',
+              _primary,
+              Colors.white,
+              () => Navigator.of(context).pop(),
+            ),
+          ],
+        );
+      }
+      return _content(context, apt);
+    },
+  );
+
+  Widget _content(BuildContext context, AppointmentModel apt) {
+    final admin = spa.adminSession;
+    void notify(String? error, String ok) =>
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error ?? ok),
+            backgroundColor: error == null ? null : _red,
+          ),
+        );
     Widget block(String label, Widget child) => Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1037,34 +1089,40 @@ class _DetailDialog extends StatelessWidget {
         Expanded(child: b),
       ],
     );
-    Widget value(String t) =>
-        Text(t, style: _sans(13, color: _text, weight: FontWeight.w600));
-    Widget moneyRow(String label, double v, Color color, {bool strong = false}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: _sans(
-                    13,
-                    color: strong ? _text : _textVariant,
-                    weight: strong ? FontWeight.w700 : FontWeight.w400,
-                  ),
-                ),
+    Widget value(String t) => Text(
+      t,
+      style: _sans(13, color: _text, weight: FontWeight.w600),
+    );
+    Widget moneyRow(
+      String label,
+      double v,
+      Color color, {
+      bool strong = false,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: _sans(
+                13,
+                color: strong ? _text : _textVariant,
+                weight: strong ? FontWeight.w700 : FontWeight.w400,
               ),
-              Text(
-                money.format(v),
-                style: _sans(
-                  strong ? 15 : 13,
-                  color: color,
-                  weight: FontWeight.w700,
-                ),
-              ),
-            ],
+            ),
           ),
-        );
+          Text(
+            money.format(v),
+            style: _sans(
+              strong ? 15 : 13,
+              color: color,
+              weight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
 
     return _Shell(
       icon: Icons.receipt_long_outlined,
@@ -1142,7 +1200,11 @@ class _DetailDialog extends StatelessWidget {
           Column(
             children: [
               moneyRow('Precio Total Servicio:', apt.totalAmount, _text),
-              moneyRow('Total efectivamente pagado:', apt.amountPaid, _tertiary),
+              moneyRow(
+                'Total efectivamente pagado:',
+                apt.amountPaid,
+                _tertiary,
+              ),
               const Divider(height: 12, color: _border),
               moneyRow(
                 'Saldo por Liquidar:',
@@ -1152,7 +1214,7 @@ class _DetailDialog extends StatelessWidget {
               ),
               for (final p in apt.payments)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: 6),
                   child: Row(
                     children: [
                       Expanded(
@@ -1161,16 +1223,62 @@ class _DetailDialog extends StatelessWidget {
                           style: _caption(),
                         ),
                       ),
+                      if (p.pendingValidation) ...[
+                        _pendingCashPill(),
+                        const SizedBox(width: 6),
+                      ],
                       Text(
-                        '+${money.format(p.amount)}',
-                        style: _caption(color: _tertiary),
+                        '${p.isRefund ? '−' : '+'}${money.format(p.amount)}',
+                        style: _caption(color: p.isRefund ? _red : _tertiary),
                       ),
                     ],
                   ),
                 ),
+              // La administración confirma el efectivo que cobró la
+              // especialista (o lo rechaza si no llegó a caja).
+              for (final p in apt.payments.where((p) => p.pendingValidation))
+                if (admin)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      children: [
+                        _button(
+                          'Rechazar ${money.format(p.amount)}',
+                          const Color(0xFFFEE2E2),
+                          _red,
+                          () => notify(
+                            spa.resolveCashPayment(p.id, approve: false),
+                            'Cobro rechazado: la cita vuelve a tener ese saldo.',
+                          ),
+                        ),
+                        _button(
+                          'Confirmar efectivo recibido',
+                          _tertiaryFixed,
+                          _tertiary,
+                          () => notify(
+                            spa.resolveCashPayment(p.id, approve: true),
+                            'Cobro confirmado.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
             ],
           ),
         ),
+        if (apt.packageId != null) ...[
+          const SizedBox(height: 12),
+          block(
+            'Paquete',
+            Text(
+              'Esta cita usa una sesión del paquete '
+              '${spa.packages.where((p) => p.id == apt.packageId).firstOrNull?.name ?? 'del cliente'}.',
+              style: _sans(13, color: _text),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         block(
           'Notas Administrativas',
@@ -1187,166 +1295,304 @@ class _DetailDialog extends StatelessWidget {
           ),
         ],
       ],
-      // Decisión del equipo: el botón se queda, pero en vez de decir que
-      // imprime (no hay impresora conectada) muestra cómo sería el
-      // comprobante.
       footer: [
+        if (admin && apt.amountPaid > 0)
+          _button(
+            'Registrar reembolso',
+            const Color(0xFFFEE2E2),
+            _red,
+            () => AppointmentModals.showRefundDialog(context, spa, apt),
+          ),
+        // Vista previa del comprobante (todavía no se imprime).
         InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => _ReceiptPreview(apt: apt),
-          ),
+          onTap: () => AppointmentModals.showReceipt(context, apt),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.receipt_long_outlined,
-                  size: 16,
-                  color: _textVariant,
-                ),
+                const Icon(Icons.print_outlined, size: 16, color: _textVariant),
                 const SizedBox(width: 6),
                 Text(
-                  'Ver comprobante',
+                  'Imprimir comprobante',
                   style: _sans(11, weight: FontWeight.w500),
                 ),
               ],
             ),
           ),
         ),
-        _button('Cerrar', _primary, Colors.white, () => Navigator.of(context).pop()),
+        _button(
+          'Cerrar',
+          _primary,
+          Colors.white,
+          () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }
 }
 
-/// Vista previa del comprobante de una cita, como saldría impreso en un
-/// ticket de 80 mm: datos del spa, de la cita, pagos y saldo.
-class _ReceiptPreview extends StatelessWidget {
-  const _ReceiptPreview({required this.apt});
+// -------------------------------------------------------------
+// COBRO POR VALIDAR
+// -------------------------------------------------------------
+
+/// Insignia del efectivo que cobró una especialista y la administración aún
+/// no confirma.
+Widget _pendingCashPill() => Tooltip(
+  message:
+      'Efectivo cobrado por la especialista: la administración debe '
+      'confirmar que llegó a caja.',
+  child: _pill(
+    'Por validar',
+    const Color(0xFFFEF3C7),
+    const Color(0xFF78350F),
+    border: const Color(0xFFFDE68A),
+    radius: 6,
+    leading: const Icon(
+      Icons.hourglass_top_rounded,
+      size: 13,
+      color: Color(0xFF78350F),
+    ),
+  ),
+);
+
+// -------------------------------------------------------------
+// REEMBOLSO
+// -------------------------------------------------------------
+class _RefundDialog extends StatefulWidget {
+  const _RefundDialog({required this.spa, required this.apt});
+
+  final SpaDataService spa;
+  final AppointmentModel apt;
+
+  @override
+  State<_RefundDialog> createState() => _RefundDialogState();
+}
+
+class _RefundDialogState extends State<_RefundDialog> {
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  String _method = 'Efectivo Caja';
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final amount = parseMoney(_amount.text);
+    if (_reason.text.trim().isEmpty) {
+      setState(() => _error = 'Escribe el motivo del reembolso.');
+      return;
+    }
+    final error = widget.spa.registerRefund(
+      appointmentId: widget.apt.id,
+      amount: amount,
+      paymentMethod: _method,
+      notes: 'Motivo: ${_reason.text.trim()}',
+    );
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Reembolso de ${money.format(amount)} registrado para '
+          '${widget.apt.clientName}.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apt = widget.apt;
+    return _Shell(
+      icon: Icons.undo_rounded,
+      title: 'Registrar reembolso',
+      subtitle: 'Devolución de dinero a ${apt.clientName}',
+      body: [
+        _infoBox([
+          Row(
+            children: [
+              Expanded(child: Text('Cobrado en esta cita:', style: _sans(13))),
+              Text(
+                money.format(apt.amountPaid),
+                style: _sans(16, color: _primary, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _label('Monto a devolver (MXN)'),
+        TextField(
+          controller: _amount,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          style: _sans(16, color: _text, weight: FontWeight.w700),
+          decoration: _deco('0.00'),
+        ),
+        const SizedBox(height: 16),
+        _label('Medio de devolución'),
+        DropdownButtonFormField<String>(
+          initialValue: _method,
+          isExpanded: true,
+          decoration: _deco(null),
+          style: _sans(13, color: _text),
+          items: const [
+            DropdownMenuItem(value: 'Efectivo Caja', child: Text('Efectivo')),
+            DropdownMenuItem(
+              value: 'Transferencia',
+              child: Text('Transferencia Bancaria'),
+            ),
+            DropdownMenuItem(
+              value: 'Tarjeta de débito',
+              child: Text('Tarjeta (contracargo)'),
+            ),
+          ],
+          onChanged: (v) => _method = v ?? _method,
+        ),
+        const SizedBox(height: 16),
+        _label('Motivo *'),
+        TextField(
+          controller: _reason,
+          style: _sans(13, color: _text),
+          decoration: _deco('Ej. cancelación con anticipo pagado'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(_error!, style: _sans(12, color: _red)),
+        ],
+      ],
+      footer: [
+        _button('Cancelar', _high, _text, () => Navigator.of(context).pop()),
+        _button('Registrar reembolso', _red, Colors.white, _submit),
+      ],
+    );
+  }
+}
+
+// -------------------------------------------------------------
+// COMPROBANTE (vista previa; todavía no se imprime)
+// -------------------------------------------------------------
+class _ReceiptDialog extends StatelessWidget {
+  const _ReceiptDialog({required this.apt});
 
   final AppointmentModel apt;
 
   @override
   Widget build(BuildContext context) {
-    final mono = GoogleFonts.robotoMono(fontSize: 12, color: _text);
-    final bold = mono.copyWith(fontWeight: FontWeight.w700);
-    Widget line(String left, String right, {bool strong = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+    Widget row(String label, String value, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Text(left, style: strong ? bold : mono)),
-          const SizedBox(width: 8),
-          Text(right, style: strong ? bold : mono),
+          Expanded(
+            child: Text(
+              label,
+              style: _sans(12, color: strong ? _text : _textVariant),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: _sans(
+                strong ? 14 : 12,
+                color: _text,
+                weight: strong ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
         ],
       ),
     );
-    Widget dashes() => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(
-        '- ' * 20,
-        maxLines: 1,
-        overflow: TextOverflow.clip,
-        style: mono.copyWith(color: _textVariant),
-      ),
-    );
-
-    return Dialog(
-      backgroundColor: const Color(0xFFF4F1EC),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+    final now = SpaClock.now();
+    return _Shell(
+      icon: Icons.receipt_long_outlined,
+      iconFilled: false,
+      maxWidth: 400,
+      title: 'Comprobante de atención',
+      subtitle: 'Vista previa • la impresión aún no está disponible',
+      body: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: _border),
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Vista previa del comprobante',
-                style: _sans(13, color: _text, weight: FontWeight.w700),
+                'Luna Spa',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: _primary,
+                ),
               ),
-              const SizedBox(height: 4),
               Text(
-                'Así se imprimiría cuando haya una impresora conectada.',
+                'Comprobante de atención',
+                textAlign: TextAlign.center,
+                style: _sans(12),
+              ),
+              Text(
+                'Emitido: ${DateFormat('dd/MM/yyyy HH:mm').format(now)}',
+                textAlign: TextAlign.center,
                 style: _sans(11),
               ),
-              const SizedBox(height: 14),
-              // El "ticket".
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: _border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'LUNA SPA',
-                      textAlign: TextAlign.center,
-                      style: bold.copyWith(fontSize: 15),
-                    ),
-                    Text(
-                      'Spa Center & Wellness',
-                      textAlign: TextAlign.center,
-                      style: mono,
-                    ),
-                    dashes(),
-                    line(
-                      'Fecha',
-                      '${DateFormat('dd/MM/yyyy').format(apt.date)} ${apt.time}',
-                    ),
-                    line('Cliente', apt.clientName),
-                    line('Especialista', apt.workerName),
-                    line('Cabina', apt.cabinNumber),
-                    line('Estado', apt.status),
-                    dashes(),
-                    line(
-                      '${apt.serviceName} (${apt.durationMinutes} min)',
-                      money.format(apt.totalAmount),
-                    ),
-                    dashes(),
-                    if (apt.payments.isEmpty)
-                      Text('Sin pagos registrados.', style: mono)
-                    else
-                      for (final p in apt.payments)
-                        line(
-                          '${DateFormat('dd/MM').format(p.date)} '
-                          '${p.type} · ${p.paymentMethod}',
-                          money.format(p.amount),
-                        ),
-                    dashes(),
-                    line('TOTAL', money.format(apt.totalAmount), strong: true),
-                    line('PAGADO', money.format(apt.amountPaid)),
-                    line('SALDO', money.format(apt.balanceDue), strong: true),
-                    dashes(),
-                    Text(
-                      'Gracias por tu visita',
-                      textAlign: TextAlign.center,
-                      style: mono,
-                    ),
-                  ],
-                ),
+              const Divider(height: 24, color: _border),
+              row('Cliente', apt.clientName),
+              row('Servicio', apt.serviceName),
+              row('Especialista', apt.workerName),
+              row(
+                'Fecha',
+                '${_dateLabel(apt.date)} • '
+                    '${timeRange(apt.time, apt.durationMinutes)}',
               ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerRight,
-                child: _button(
-                  'Cerrar',
-                  _primary,
-                  Colors.white,
-                  () => Navigator.of(context).pop(),
+              row('Estado', apt.status),
+              const Divider(height: 20, color: _border),
+              for (final p in apt.payments)
+                row(
+                  '${DateFormat('dd/MM').format(p.date)} ${p.type} '
+                      '(${p.paymentMethod})'
+                      '${p.pendingValidation ? ' • por validar' : ''}',
+                  '${p.isRefund ? '−' : ''}${money.format(p.amount)}',
                 ),
+              if (apt.payments.isEmpty) row('Pagos', 'Sin pagos registrados'),
+              const Divider(height: 20, color: _border),
+              row('Total del servicio', money.format(apt.totalAmount)),
+              row('Pagado', money.format(apt.amountPaid)),
+              row('Saldo', money.format(apt.balanceDue), strong: true),
+              const SizedBox(height: 14),
+              Text(
+                'Gracias por su visita.',
+                textAlign: TextAlign.center,
+                style: _sans(12, color: _text),
               ),
             ],
           ),
         ),
-      ),
+      ],
+      footer: [
+        _button(
+          'Cerrar',
+          _primary,
+          Colors.white,
+          () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

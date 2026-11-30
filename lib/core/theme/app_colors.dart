@@ -38,8 +38,9 @@ class AppColors {
   // Text Colors
   static const Color textPrimary = Color(0xFF1F1B1B);
   static const Color textSecondary = Color(0xFF665E5E);
-  // Oscurecido para llegar al contraste mínimo (4.5:1) sobre blanco.
-  static const Color textMuted = Color(0xFF6F6566);
+  // Contraste 5.6:1 sobre blanco (antes #9B9091, 3.1:1: no alcanzaba el
+  // mínimo de 4.5:1 para texto).
+  static const Color textMuted = Color(0xFF6E6566);
   static const Color textInverse = Color(0xFFF5F3F2);
 
   // Borders & Dividers

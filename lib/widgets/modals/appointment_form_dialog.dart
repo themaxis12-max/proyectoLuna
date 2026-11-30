@@ -1,3 +1,4 @@
+import '../../core/theme/readable.dart';
 import '../../core/utils/spa_clock.dart';
 import '../../core/utils/ids.dart';
 import 'package:flutter/material.dart';
@@ -6,12 +7,12 @@ import 'package:intl/intl.dart';
 import '../../core/utils/format.dart';
 import '../../models/appointment_model.dart';
 import '../../models/client_model.dart';
+import '../../models/client_package_model.dart';
+import '../../models/promotion_model.dart';
 import '../../models/service_model.dart';
 import '../../models/worker_model.dart';
 import '../../services/spa_data_service.dart';
 import '../discard_guard.dart';
-/// Tamaño mínimo de letra (accesibilidad): nada se dibuja más chico.
-const double _minFont = 11;
 
 /// Formulario "Nueva cita de atención" / "Editar cita" del diseño Stitch
 /// aprobado (pantalla Gestión de Citas).
@@ -39,6 +40,8 @@ const _high = Color(0xFFDCEAFB);
 const _primary = Color(0xFF8B4850);
 const _text = Color(0xFF0F1D29);
 const _textVariant = Color(0xFF534344);
+const _tertiary = Color(0xFF55603C);
+const _tertiaryFixed = Color(0xFFDBE8BA);
 
 TextStyle _sans(
   double size, {
@@ -46,7 +49,7 @@ TextStyle _sans(
   FontWeight weight = FontWeight.w400,
   double? spacing,
 }) => GoogleFonts.plusJakartaSans(
-  fontSize: size < _minFont ? _minFont : size,
+  fontSize: readableSize(size, label: spacing != null),
   color: color,
   fontWeight: weight,
   letterSpacing: spacing,
@@ -85,7 +88,60 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   bool _depositReceived = true;
   String _method = 'Transferencia';
 
+  /// Paquete del cliente del que la cita usa una sesión (null: se cobra).
+  String? _packageId;
+
+  /// Promoción aplicada al precio (solo en citas nuevas y sin paquete: al
+  /// editar, el precio acordado ya la incluye).
+  String? _promoId;
+
   bool get _isEdit => widget.editing != null;
+
+  /// Promociones vigentes para el servicio y la fecha elegidos.
+  List<PromotionModel> get _promotions {
+    final s = _service;
+    if (_isEdit || s == null || _packageId != null) return const [];
+    return widget.spa.applicablePromotionsFor(s.name, _date);
+  }
+
+  PromotionModel? get _promo =>
+      _promotions.where((p) => p.id == _promoId).firstOrNull;
+
+  /// Si la promoción elegida ya no aplica (otro servicio, otra fecha o se
+  /// usó un paquete), se quita.
+  void _checkPromo() {
+    if (_promoId != null && _promo == null) {
+      _promoId = null;
+      if (!_isEdit) _resetDeposit();
+    }
+  }
+
+  /// Paquetes del cliente con sesiones del servicio elegido (al editar,
+  /// también el que la cita ya usa aunque se haya quedado sin sesiones).
+  List<ClientPackageModel> get _usablePackages {
+    final c = _client;
+    final s = _service;
+    if (c == null || s == null || _newClient) return const [];
+    final usable = widget.spa.usablePackagesFor(c.id, s.name);
+    final current = widget.editing?.packageId;
+    if (current != null &&
+        s.name == widget.editing?.serviceName &&
+        usable.every((p) => p.id != current)) {
+      final own = widget.spa.packages.where((p) => p.id == current).firstOrNull;
+      if (own != null) return [own, ...usable];
+    }
+    return usable;
+  }
+
+  /// Si el paquete elegido ya no aplica (otro cliente u otro servicio), se
+  /// quita.
+  void _checkPackage() {
+    if (_packageId != null &&
+        _usablePackages.every((p) => p.id != _packageId)) {
+      _packageId = null;
+      if (!_isEdit) _resetDeposit();
+    }
+  }
 
   // Se calcula una sola vez: el servicio sustituto de abajo debe ser la misma
   // instancia en cada build para que el desplegable lo reconozca como valor.
@@ -168,6 +224,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           (e.clientId == null
               ? clients.where((c) => c.name == e.clientName).firstOrNull
               : null);
+      _packageId = e.packageId;
     } else {
       _client = widget.preselectedClient;
       _service = services.firstOrNull;
@@ -190,6 +247,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     _status,
     _depositReceived,
     _method,
+    _packageId,
+    _promoId,
     for (final c in [_name, _phone, _email, _deposit, _reference, _notes])
       c.text,
   ].join('|');
@@ -207,10 +266,16 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   double get _price {
     final e = widget.editing;
     final s = _service;
-    if (e != null && s != null && e.serviceName == s.name) {
+    // Con una sesión de paquete la cita no se cobra (ya se pagó el paquete).
+    if (_packageId != null) return 0;
+    if (e != null &&
+        s != null &&
+        e.serviceName == s.name &&
+        e.packageId == null) {
       return e.totalAmount;
     }
-    return s?.price ?? 0;
+    final base = s?.price ?? 0;
+    return _promo?.priceFor(base) ?? base;
   }
 
   /// Duración de la cita: la agendada si se edita sin cambiar de servicio
@@ -232,8 +297,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
   String get _timeText => hmOf(_time);
 
-  String get _endText =>
-      addMinutes(_timeText, _duration);
+  String get _endText => addMinutes(_timeText, _duration);
 
   void _error(String message) => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(message), backgroundColor: const Color(0xFFBA1A1A)),
@@ -311,7 +375,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     // aunque el del catálogo haya cambiado después.
     final total = _price;
     final paid = e?.amountPaid ?? 0;
-    final deposit = _isEdit ? 0.0 : _depositValue;
+    final deposit = _isEdit || _packageId != null ? 0.0 : _depositValue;
     // Solo cuenta el anticipo si se marcó como recibido.
     if (_depositReceived && deposit > total) {
       _error('El anticipo no puede superar el precio total del servicio.');
@@ -324,9 +388,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       );
       return;
     }
-    final paidAfter = _isEdit
-        ? paid
-        : (_depositReceived ? deposit : 0.0);
+    final paidAfter = _isEdit ? paid : (_depositReceived ? deposit : 0.0);
     if (_status == 'Finalizada' && total - paidAfter > 0) {
       _error(
         'No se puede finalizar una cita con saldo pendiente. Liquidar el total primero o cambiar de estado.',
@@ -370,7 +432,17 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
     if (created != null) spa.addClient(created);
     final typed = _notes.text.trim();
-    final notes = typed.isEmpty ? 'Sin observaciones adicionales.' : typed;
+    var notes = typed.isEmpty ? 'Sin observaciones adicionales.' : typed;
+    // La promoción queda anotada en la cita (en el detalle y en reportes).
+    final promo = _promo;
+    if (promo != null) {
+      final saved = service.price - total;
+      notes =
+          '[Promoción: ${promo.name}'
+          '${saved > 0 ? ', ahorro ${money.format(saved)}' : ''}'
+          '${promo.type == 'Beneficio adicional' && promo.description.trim().isNotEmpty ? ' — ${promo.description.trim()}' : ''}'
+          '] $notes';
+    }
     final messenger = ScaffoldMessenger.of(context);
     // Iniciar o finalizar desde el formulario registra la hora real si aún
     // no la tenía.
@@ -406,9 +478,14 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           finishedAt: finishedAt,
         ),
       );
+      // Usar o dejar de usar una sesión de paquete (después de guardar la
+      // cita, para que la base ya tenga el servicio nuevo).
+      spa.setAppointmentPackage(e.id, _packageId);
       Navigator.of(context).pop();
       messenger.showSnackBar(
-        SnackBar(content: Text('Cita de $clientName actualizada exitosamente.')),
+        SnackBar(
+          content: Text('Cita de $clientName actualizada exitosamente.'),
+        ),
       );
       return;
     }
@@ -438,6 +515,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       finishedAt: finishedAt,
     );
     spa.addAppointment(apt);
+    if (_packageId != null) spa.setAppointmentPackage(apt.id, _packageId);
     if (_depositReceived && deposit > 0) {
       final ref = _reference.text.trim();
       // El estado lo eligió la administradora: el pago no lo cambia.
@@ -461,6 +539,117 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   }
 
   // ---- Piezas de interfaz -------------------------------------------------
+
+  /// Casilla para usar una sesión de un paquete del cliente (y cuál, si
+  /// tiene varios). Con ella la cita queda en $0.
+  Widget _packagePicker() {
+    final options = _usablePackages;
+    final serviceName = _service?.name ?? '';
+    String label(ClientPackageModel p) {
+      final left = p.remainingFor(serviceName);
+      return '${p.name} (quedan $left de $serviceName)';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: _tertiaryFixed.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _tertiaryFixed),
+      ),
+      child: Row(
+        children: [
+          Checkbox(
+            value: _packageId != null,
+            onChanged: (v) => setState(() {
+              _packageId = v == true ? options.first.id : null;
+              // Con paquete la cita no se cobra: no aplica una promoción.
+              _checkPromo();
+              if (!_isEdit) _resetDeposit();
+            }),
+          ),
+          Expanded(
+            child: options.length == 1 || _packageId == null
+                ? Text(
+                    'Usar sesión del paquete: ${label(options.first)}',
+                    style: _sans(12, color: _text, weight: FontWeight.w600),
+                  )
+                : DropdownButton<String>(
+                    value: _packageId,
+                    isExpanded: true,
+                    underline: const SizedBox.shrink(),
+                    style: _sans(12, color: _text, weight: FontWeight.w600),
+                    items: [
+                      for (final p in options)
+                        DropdownMenuItem(value: p.id, child: Text(label(p))),
+                    ],
+                    onChanged: (v) => setState(() => _packageId = v),
+                  ),
+          ),
+          if (_packageId != null)
+            Text(
+              'Sin costo',
+              style: _sans(12, color: _tertiary, weight: FontWeight.w700),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Desplegable para aplicar una promoción vigente del servicio elegido.
+  Widget _promoPicker() {
+    final options = _promotions;
+    final base = _service?.price ?? 0;
+    String label(PromotionModel p) {
+      final price = p.priceFor(base);
+      return price < base
+          ? '${p.name} — ${money.format(price)} (antes ${money.format(base)})'
+          : '${p.name} — ${p.type}';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: _tertiaryFixed.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _tertiaryFixed),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.local_offer_outlined, size: 18, color: _tertiary),
+          const SizedBox(width: 8),
+          Text(
+            'Aplicar promoción:',
+            style: _sans(12, color: _text, weight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButton<String?>(
+              value: _promoId,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              style: _sans(12, color: _text, weight: FontWeight.w600),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Sin promoción'),
+                ),
+                for (final p in options)
+                  DropdownMenuItem<String?>(
+                    value: p.id,
+                    child: Text(label(p), overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) => setState(() {
+                _promoId = v;
+                _resetDeposit();
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   InputDecoration _deco(String? hint, {Color fill = _low}) => InputDecoration(
     hintText: hint,
@@ -523,32 +712,36 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     onChanged: onChanged,
   );
 
-  Widget _picker(String text, IconData icon, VoidCallback? onTap, {Color fill = _low}) =>
-      InkWell(
+  Widget _picker(
+    String text,
+    IconData icon,
+    VoidCallback? onTap, {
+    Color fill = _low,
+  }) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: onTap,
+    child: Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: fill,
         borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _border),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: _sans(13, color: _text),
+            ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  overflow: TextOverflow.ellipsis,
-                  style: _sans(13, color: _text),
-                ),
-              ),
-              Icon(icon, size: 16, color: _textVariant),
-            ],
-          ),
-        ),
-      );
+          Icon(icon, size: 16, color: _textVariant),
+        ],
+      ),
+    ),
+  );
 
   Widget _row(List<Widget> children) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,8 +908,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                 ),
                               ),
                               InkWell(
-                                onTap: () =>
-                                    setState(() => _newClient = !_newClient),
+                                onTap: () => setState(() {
+                                  _newClient = !_newClient;
+                                  _checkPackage();
+                                }),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -731,7 +926,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                     Text(
                                       _newClient
                                           ? 'Seleccionar cliente existente'
-                                          : '+ Registrar nuevo cliente',
+                                          : 'Registrar nuevo cliente',
                                       style: _sans(
                                         11,
                                         color: _primary,
@@ -755,7 +950,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                 for (final c in widget.spa.clients)
                                   (c, '${c.name} — ${c.phone}'),
                               ],
-                              onChanged: (v) => setState(() => _client = v),
+                              onChanged: (v) => setState(() {
+                                _client = v;
+                                _checkPackage();
+                              }),
                             )
                           else ...[
                             _row([
@@ -813,6 +1011,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                           ],
                           onChanged: (v) => setState(() {
                             _service = v;
+                            _checkPackage();
+                            _checkPromo();
                             if (!_isEdit) _resetDeposit();
                             // El especialista debe estar autorizado para el
                             // servicio recién elegido.
@@ -842,6 +1042,16 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                         style: _sans(11, color: const Color(0xFFBA1A1A)),
                       ),
                     ],
+                    // Paquete del cliente con sesiones de este servicio.
+                    if (_usablePackages.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _packagePicker(),
+                    ],
+                    // Promociones vigentes del servicio (citas nuevas).
+                    if (_promotions.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _promoPicker(),
+                    ],
                     const SizedBox(height: 16),
                     _row([
                       _field(
@@ -851,7 +1061,11 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                           Icons.calendar_today,
                           () async {
                             final now = SpaClock.now();
-                            final today = DateTime(now.year, now.month, now.day);
+                            final today = DateTime(
+                              now.year,
+                              now.month,
+                              now.day,
+                            );
                             final first = _date.isBefore(today) ? _date : today;
                             final picked = await showDatePicker(
                               context: context,
@@ -864,7 +1078,12 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                 DateUtils.addDaysToDate(today, 180),
                               ),
                             );
-                            if (picked != null) setState(() => _date = picked);
+                            if (picked != null) {
+                              setState(() {
+                                _date = picked;
+                                _checkPromo();
+                              });
+                            }
                           },
                         ),
                       ),
@@ -880,7 +1099,12 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                       ),
                       _field(
                         'Hora Término (Calculada)',
-                        _picker(_endText, Icons.lock_clock, null, fill: _container),
+                        _picker(
+                          _endText,
+                          Icons.lock_clock,
+                          null,
+                          fill: _container,
+                        ),
                       ),
                     ]),
                     // Una cita nueva no elige estado: se agenda como
@@ -986,7 +1210,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               _moneyBox(
                                 'Anticipo (\$)',
                                 Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     TextField(
                                       controller: _deposit,
@@ -1004,7 +1229,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                       child: InkWell(
                                         onTap: () => setState(_resetDeposit),
                                         child: Padding(
-                                          padding: const EdgeInsets.only(top: 4),
+                                          padding: const EdgeInsets.only(
+                                            top: 4,
+                                          ),
                                           child: Text(
                                             'Recalcular 30%',
                                             style: _sans(
@@ -1084,7 +1311,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                                     value: _method,
                                     fill: Colors.white,
                                     items: const [
-                                      ('Transferencia', 'Transferencia Bancaria'),
+                                      (
+                                        'Transferencia',
+                                        'Transferencia Bancaria',
+                                      ),
                                       (
                                         'Tarjeta de débito',
                                         'Tarjeta de débito',
@@ -1320,7 +1550,9 @@ class _QuickBookingDialogState extends State<_QuickBookingDialog> {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: _sans(13, color: _text))),
+          Expanded(
+            child: Text(text, style: _sans(13, color: _text)),
+          ),
           Icon(icon, size: 16, color: _textVariant),
         ],
       ),

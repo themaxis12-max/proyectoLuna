@@ -30,6 +30,12 @@ class AuthService extends ChangeNotifier {
   /// Id de la cuenta de Supabase con sesión abierta (null sin sesión).
   String? get sessionUserId => _currentUser?.id;
 
+  bool _mustChangePassword = false;
+
+  /// La cuenta tiene una contraseña puesta por la administración (al
+  /// crearla o restablecerla): debe cambiarla antes de usar la app.
+  bool get mustChangePassword => isAuthenticated && _mustChangePassword;
+
   Future<void> _restoreSession() async {
     try {
       final user = _client.auth.currentUser;
@@ -48,9 +54,11 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> _loadProfile(User user) async {
+    // Todas las columnas: así la app también funciona con una base que aún
+    // no tiene debe_cambiar_contrasena.
     final profile = await _client
         .from('perfiles')
-        .select('id,nombre,rol,activo')
+        .select()
         .eq('id', user.id)
         .maybeSingle();
     if (profile == null || profile['activo'] != true) {
@@ -77,6 +85,7 @@ class AuthService extends ChangeNotifier {
           .maybeSingle();
       if (worker?['nombre'] case final String workerName) name = workerName;
     }
+    _mustChangePassword = profile['debe_cambiar_contrasena'] == true;
     _currentUser = UserModel(
       id: user.id,
       name: name,
@@ -126,12 +135,22 @@ class AuthService extends ChangeNotifier {
     }
     try {
       await _client.auth.updateUser(UserAttributes(password: next));
-      return null;
     } on AuthException catch (e) {
       return describePasswordError(e.message);
     } catch (_) {
       return 'No se pudo conectar con el servidor. Intenta de nuevo.';
     }
+    // La contraseña ya es propia: se quita la marca de cambio obligatorio.
+    try {
+      await _client.rpc('contrasena_cambiada');
+    } catch (_) {
+      // Si no se pudo avisar, la próxima vez volverá a pedir el cambio.
+    }
+    if (_mustChangePassword) {
+      _mustChangePassword = false;
+      notifyListeners();
+    }
+    return null;
   }
 
   /// Mensaje en español para un error al iniciar sesión. Los errores que

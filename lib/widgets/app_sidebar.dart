@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/readable.dart';
 import '../core/utils/format.dart';
 import '../services/auth_service.dart';
 import '../services/spa_data_service.dart';
 import 'design_scale.dart';
-import 'pressable.dart';
+import 'tappable.dart';
 import 'modals/change_password_dialog.dart';
 
 /// Barra lateral con el ancho del diseño: 256 px en ventanas anchas y 220 px
@@ -182,14 +183,12 @@ class AppSidebar extends StatelessWidget {
                     height: 1.1,
                   ),
                 ),
-                // Antes decía "ESCRITORIO V2.5", una versión de adorno que no
-                // coincidía con la del login.
                 Text(
-                  'ADMINISTRACIÓN',
+                  'ESCRITORIO V2.5',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
+                    fontSize: minLabelSize,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                     letterSpacing: 0.4,
@@ -240,7 +239,7 @@ class AppSidebar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
+                    fontSize: minLabelSize,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFFE7A2AA),
                     letterSpacing: 0.4,
@@ -283,7 +282,7 @@ class AppSidebar extends StatelessWidget {
               child: Text(
                 initials.isEmpty ? 'U' : initials,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10,
+                  fontSize: minTextSize,
                   fontWeight: FontWeight.w700,
                   color: isAdmin ? Colors.white : AppColors.primary,
                 ),
@@ -298,7 +297,7 @@ class AppSidebar extends StatelessWidget {
                     name,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
+                      fontSize: minTextSize,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -307,7 +306,7 @@ class AppSidebar extends StatelessWidget {
                     user?.roleDisplayName ?? '',
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
+                      fontSize: minTextSize,
                       color: _text,
                     ),
                   ),
@@ -336,7 +335,7 @@ class AppSidebar extends StatelessWidget {
             label: Text(
               'Cerrar sesión',
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 10,
+                fontSize: minTextSize,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -353,7 +352,7 @@ class AppSidebar extends StatelessWidget {
           icon: const Icon(Icons.key_outlined, size: 11),
           label: Text(
             'Cambiar contraseña',
-            style: GoogleFonts.plusJakartaSans(fontSize: 9.5),
+            style: GoogleFonts.plusJakartaSans(fontSize: minTextSize),
           ),
           onPressed: () => showChangePasswordDialog(context, auth),
         ),
@@ -429,14 +428,12 @@ class _NavItemState extends State<_NavItem> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      // Con ratón o teclado (Tab + Enter), con contorno visible al foco.
-      child: Pressable(
+      // Con mouse y con teclado (Tab para llegar, Enter para abrir).
+      child: Tappable(
         onTap: widget.onTap,
+        onHover: (v) => setState(() => _hover = v),
+        borderRadius: 6,
         semanticLabel: widget.entry.label,
-        selected: selected,
-        focusColor: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        onHighlight: (v) => setState(() => _hover = v),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -457,7 +454,7 @@ class _NavItemState extends State<_NavItem> {
                   widget.entry.label,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11.5,
+                    fontSize: minTextSize,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: color,
                   ),
@@ -476,7 +473,7 @@ class _NavItemState extends State<_NavItem> {
                   child: Text(
                     '${widget.entry.badge}',
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
+                      fontSize: minLabelSize,
                       fontWeight: FontWeight.w700,
                       color: selected ? AppColors.primary : Colors.white,
                     ),

@@ -33,9 +33,7 @@ class AppHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 28),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: AppColors.border, width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
       ),
       // crossAxisAlignment.center alinea todos los hijos al centro vertical
       child: Row(
@@ -63,7 +61,7 @@ class AppHeader extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       color: AppColors.textSecondary,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -79,7 +77,9 @@ class AppHeader extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.tertiaryContainer.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.tertiary.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: AppColors.tertiary.withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -96,7 +96,7 @@ class AppHeader extends StatelessWidget {
                 Text(
                   'Spa Abierto • 3 Cabinas Activas',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.tertiary,
                   ),
@@ -134,10 +134,7 @@ class AppHeader extends StatelessWidget {
           const SizedBox(width: 14),
 
           // Custom Actions
-          if (actions != null) ...[
-            ...actions!,
-            const SizedBox(width: 12),
-          ],
+          if (actions != null) ...[...actions!, const SizedBox(width: 12)],
 
           // Notifications icon — Stack needs a fixed size so Positioned works
           SizedBox(
@@ -188,8 +185,9 @@ class AppHeader extends StatelessWidget {
           CircleAvatar(
             radius: 16,
             backgroundColor: AppColors.primaryContainer,
-            backgroundImage:
-                user?.avatarUrl != null ? NetworkImage(user!.avatarUrl!) : null,
+            backgroundImage: user?.avatarUrl != null
+                ? NetworkImage(user!.avatarUrl!)
+                : null,
             child: user?.avatarUrl == null
                 ? Text(
                     user?.name.isNotEmpty == true

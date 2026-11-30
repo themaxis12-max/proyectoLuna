@@ -23,7 +23,6 @@ class _LoginPalette {
   static const Color text = Color(0xFF1B2430);
   static const Color textSoft = Color(0xFF5B6472);
   static const Color line = Color(0xFFE3E8EF);
-  static const Color green = Color(0xFF4F6B3A);
 }
 
 enum _LoginRole { admin, therapist }
@@ -168,8 +167,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               )
                             : _buildLoginForm(_selectedRole!),
                       ),
-                      const SizedBox(height: 28),
-                      const _StatusBar(),
                     ],
                   ),
                 ),
@@ -1048,78 +1045,6 @@ class _SubmitButtonState extends State<_SubmitButton> {
             const Icon(Icons.login, size: 14, color: Colors.white),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// =============================================================================
-// Barra de estado inferior y pie de página
-// =============================================================================
-class _StatusBar extends StatelessWidget {
-  const _StatusBar();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget labeled(String label, String value) => Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label  ',
-            style: _sans(
-              size: 8.5,
-              weight: FontWeight.w700,
-              color: _LoginPalette.text,
-            ),
-          ),
-          TextSpan(text: value, style: _sans(size: 8.5)),
-        ],
-      ),
-    );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 24,
-        runSpacing: 6,
-        children: [
-          // Wrap: en ventanas angostas baja de línea en vez de desbordarse.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 4,
-            children: [
-              Container(
-                width: 5,
-                height: 5,
-                decoration: const BoxDecoration(
-                  color: _LoginPalette.green,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              labeled('Base de datos:', 'Supabase'),
-            ],
-          ),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 4,
-            children: [
-              const Icon(
-                Icons.verified_user,
-                size: 10,
-                color: _LoginPalette.green,
-              ),
-              const SizedBox(width: 5),
-              Text('Políticas de Privacidad Activas', style: _sans(size: 8.5)),
-            ],
-          ),
-        ],
       ),
     );
   }

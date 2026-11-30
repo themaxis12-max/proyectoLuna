@@ -6,14 +6,12 @@ import 'package:provider/provider.dart';
 import '../services/spa_data_service.dart';
 import 'design_scale.dart';
 
-/// Barra superior del escritorio (diseño Stitch):
-/// "Luna Spa Desktop | ● EN LÍNEA" a la izquierda; fecha, notificaciones y
-/// avatar a la derecha. Medidas del diseño: 64 px de alto, título 18 px.
+/// Barra superior del escritorio (diseño Stitch): "Luna Spa" a la izquierda y
+/// la fecha a la derecha. Solo muestra un aviso cuando hay un problema con la
+/// conexión. Medidas del diseño: 64 px de alto, título 18 px.
 class DesktopTopBar extends StatelessWidget {
   const DesktopTopBar({super.key});
 
-  static const _primary = Color(0xFF8B4850);
-  static const _tertiary = Color(0xFF55603C);
   static const _text = Color(0xFF0F1D29);
   static const _textVariant = Color(0xFF534344);
 
@@ -38,31 +36,12 @@ class DesktopTopBar extends StatelessWidget {
         .join(' ');
 
     final spa = context.watch<SpaDataService>();
-    final (statusText, statusDot, statusBg, statusFg) = switch (spa) {
-      _ when !spa.isConnected => (
-        'SIN CONEXIÓN A LA BASE / SIN GUARDAR',
-        const Color(0xFFB7791F),
-        const Color(0xFFFDE7B0),
-        const Color(0xFF7A4E0B),
-      ),
-      _ when spa.isLoading => (
-        'SINCRONIZANDO…',
-        _textVariant,
-        const Color(0xFFE5E9F0),
-        _textVariant,
-      ),
-      _ when spa.loadError != null => (
-        'SIN CONEXIÓN CON EL SERVIDOR',
-        const Color(0xFFBA1A1A),
-        const Color(0xFFFFDAD6),
-        const Color(0xFF93000A),
-      ),
-      _ => (
-        'EN LÍNEA / DATOS SINCRONIZADOS',
-        _tertiary,
-        const Color(0xFFDBE8BA).withValues(alpha: 0.4),
-        const Color(0xFF404B29),
-      ),
+    // El aviso solo aparece cuando algo falla; si todo está bien no se
+    // muestra nada.
+    final problem = switch (spa) {
+      _ when !spa.isConnected => 'SIN CONEXIÓN A LA BASE / SIN GUARDAR',
+      _ when spa.loadError != null => 'SIN CONEXIÓN CON EL SERVIDOR',
+      _ => null,
     };
 
     return Container(
@@ -83,7 +62,7 @@ class DesktopTopBar extends StatelessWidget {
           Flexible(
             flex: 4,
             child: Text(
-              'Luna Spa Desktop',
+              'Luna Spa',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.playfairDisplay(
@@ -93,51 +72,43 @@ class DesktopTopBar extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: z(14)),
-          Text(
-            '|',
-            style: TextStyle(fontSize: z(13), color: const Color(0xFFD7C1C2)),
-          ),
-          SizedBox(width: z(14)),
-          // flex alto: la píldora de estado conserva su ancho y, si falta
-          // espacio, se acorta primero la fecha.
-          Flexible(
-            flex: 6,
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: z(8), vertical: z(4)),
-              decoration: BoxDecoration(
-                color: statusBg,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: z(8),
-                    height: z(8),
-                    decoration: BoxDecoration(
-                      color: statusDot,
-                      shape: BoxShape.circle,
+          if (problem != null) ...[
+            SizedBox(width: z(14)),
+            Flexible(
+              flex: 6,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: z(8), vertical: z(4)),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFDAD6),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off_rounded,
+                      size: z(14),
+                      color: const Color(0xFF93000A),
                     ),
-                  ),
-                  SizedBox(width: z(4)),
-                  Flexible(
-                    child: Text(
-                      statusText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: z(11),
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.3,
-                        color: statusFg,
+                    SizedBox(width: z(4)),
+                    Flexible(
+                      child: Text(
+                        problem,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: z(11),
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.3,
+                          color: const Color(0xFF93000A),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
           if (spa.isConnected) ...[
             SizedBox(width: z(8)),
             Tooltip(
@@ -220,50 +191,6 @@ class DesktopTopBar extends StatelessWidget {
                 color: _textVariant,
               ),
             ),
-          ),
-          SizedBox(width: z(14)),
-          Tooltip(
-            message: 'Notificaciones',
-            child: InkResponse(
-              radius: z(18),
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('No hay notificaciones críticas pendientes.'),
-                ),
-              ),
-              child: SizedBox(
-                width: z(28),
-                height: z(28),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(
-                      Icons.notifications_none_rounded,
-                      size: z(20),
-                      color: _textVariant,
-                    ),
-                    Positioned(
-                      top: z(4),
-                      right: z(4),
-                      child: Container(
-                        width: z(8),
-                        height: z(8),
-                        decoration: const BoxDecoration(
-                          color: _primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(width: z(14)),
-          CircleAvatar(
-            radius: z(16),
-            backgroundColor: _primary,
-            child: Icon(Icons.person, size: z(18), color: Colors.white),
           ),
         ],
       ),

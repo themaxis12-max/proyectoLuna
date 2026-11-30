@@ -183,17 +183,6 @@ class AppSidebar extends StatelessWidget {
                     height: 1.1,
                   ),
                 ),
-                Text(
-                  'ESCRITORIO V2.5',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: minLabelSize,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 0.4,
-                  ),
-                ),
               ],
             ),
           ),

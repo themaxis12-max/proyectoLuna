@@ -649,34 +649,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   'PANEL CONTABLE Y MÉTRICAS',
                   style: _caption(color: _P.primary),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _P.secondaryContainer,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircleAvatar(
-                        radius: 3,
-                        backgroundColor: _P.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Sincronizado',
-                        style: _sans(
-                          11,
-                          color: _P.onSecondaryContainer,
-                          weight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 2),
@@ -773,10 +745,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
         Wrap(
           spacing: 14,
-          children: [
-            _dotText(_P.tertiary, r'Moneda: MXN ($)'),
-            _dotText(_P.primary, 'Filtro sincronizado en tiempo real'),
-          ],
+          children: [_dotText(_P.tertiary, r'Moneda: MXN ($)')],
         ),
       ],
     ),
@@ -1571,14 +1540,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           _tableFooter(
             'Mostrando ${rows.length} ${rows.length == 1 ? 'cita filtrada' : 'citas filtradas'} en $rangeLabel',
-            'Datos sincronizados con recepción',
           ),
         ],
       ),
     );
   }
 
-  Widget _tableFooter(String left, String right) => Container(
+  Widget _tableFooter(String left) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: BoxDecoration(
       color: _P.low.withValues(alpha: 0.6),
@@ -1589,17 +1557,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 14,
       runSpacing: 4,
-      children: [
-        Text(left, style: _caption()),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircleAvatar(radius: 3, backgroundColor: _P.tertiary),
-            const SizedBox(width: 6),
-            Flexible(child: Text(right, style: _caption())),
-          ],
-        ),
-      ],
+      children: [Text(left, style: _caption())],
     ),
   );
 
@@ -1707,7 +1665,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           _tableFooter(
             '${staff.length} ${staff.length == 1 ? 'pago a personal registrado' : 'pagos a personal registrados'} en el periodo (Total: ${money.format(total)})',
-            'Libro de egresos actualizado',
           ),
         ],
       ),

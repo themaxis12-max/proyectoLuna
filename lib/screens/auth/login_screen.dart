@@ -306,7 +306,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 14),
                       _fieldLabel(
-                        'CONTRASEÑA DE ESTACIÓN',
+                        'CONTRASEÑA',
                         trailing: InkWell(
                           onTap: () => ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -490,9 +490,6 @@ class _BrandHeader extends StatelessWidget {
     final now = SpaClock.now();
     final rawDate = DateFormat("EEEE, d 'de' MMMM 'de' y", 'es_ES').format(now);
     final date = rawDate[0].toUpperCase() + rawDate.substring(1);
-    final shift = now.hour < 14
-        ? 'Turno Matutino Activo'
-        : 'Turno Vespertino Activo';
 
     return Column(
       children: [
@@ -511,27 +508,13 @@ class _BrandHeader extends StatelessWidget {
               child: const Icon(Icons.spa, color: Colors.white, size: 18),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Luna Spa',
-                  style: _serif(
-                    size: 20,
-                    weight: FontWeight.w700,
-                    color: Colors.black,
-                  ),
-                ),
-                Text(
-                  'SANCTUARY MANAGEMENT SYSTEM',
-                  style: _sans(
-                    size: 7,
-                    weight: FontWeight.w700,
-                    color: _LoginPalette.rose,
-                    spacing: 0.8,
-                  ),
-                ),
-              ],
+            Text(
+              'Luna Spa',
+              style: _serif(
+                size: 20,
+                weight: FontWeight.w700,
+                color: Colors.black,
+              ),
             ),
           ],
         ),
@@ -571,29 +554,6 @@ class _BrandHeader extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 date,
-                style: _sans(
-                  size: 9.5,
-                  weight: FontWeight.w600,
-                  color: _LoginPalette.text,
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 8),
-                width: 4,
-                height: 4,
-                decoration: const BoxDecoration(
-                  color: Colors.black26,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const Icon(
-                Icons.wb_sunny_outlined,
-                size: 12,
-                color: _LoginPalette.olive,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                shift,
                 style: _sans(
                   size: 9.5,
                   weight: FontWeight.w600,

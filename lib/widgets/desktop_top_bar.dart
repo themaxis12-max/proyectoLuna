@@ -6,13 +6,12 @@ import 'package:provider/provider.dart';
 import '../services/spa_data_service.dart';
 import 'design_scale.dart';
 
-/// Barra superior del escritorio (diseño Stitch): "Luna Spa" a la izquierda y
-/// la fecha a la derecha. Solo muestra un aviso cuando hay un problema con la
-/// conexión. Medidas del diseño: 64 px de alto, título 18 px.
+/// Barra superior del escritorio: botón para actualizar a la izquierda y la
+/// fecha a la derecha. Solo muestra un aviso cuando hay un problema con la
+/// conexión. Mide 64 px de alto, como en el diseño.
 class DesktopTopBar extends StatelessWidget {
   const DesktopTopBar({super.key});
 
-  static const _text = Color(0xFF0F1D29);
   static const _textVariant = Color(0xFF534344);
 
   @override
@@ -59,26 +58,13 @@ class DesktopTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Lado izquierdo: nombre, aviso de conexión y botón de actualizar.
-          // Ocupa todo el espacio libre, así la fecha queda pegada a la
-          // derecha.
+          // Lado izquierdo: aviso de conexión y botón de actualizar. El
+          // nombre de la app ya está en la barra lateral. Ocupa todo el
+          // espacio libre, así la fecha queda pegada a la derecha.
           Expanded(
             child: Row(
               children: [
-                Flexible(
-                  child: Text(
-                    'Luna Spa',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: z(18),
-                      fontWeight: FontWeight.w600,
-                      color: _text,
-                    ),
-                  ),
-                ),
                 if (problem != null) ...[
-                  SizedBox(width: z(14)),
                   Flexible(
                     flex: 6,
                     child: Container(

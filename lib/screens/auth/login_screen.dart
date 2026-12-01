@@ -586,16 +586,6 @@ class _RoleSelection extends StatelessWidget {
       role: _LoginRole.therapist,
       onTap: () => onSelect(_LoginRole.therapist),
     );
-    final adminCardRow = _RoleCard(
-      role: _LoginRole.admin,
-      expand: true,
-      onTap: () => onSelect(_LoginRole.admin),
-    );
-    final therapistCardRow = _RoleCard(
-      role: _LoginRole.therapist,
-      expand: true,
-      onTap: () => onSelect(_LoginRole.therapist),
-    );
 
     return Column(
       children: [
@@ -636,15 +626,16 @@ class _RoleSelection extends StatelessWidget {
                 ],
               );
             }
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: adminCardRow),
-                  const SizedBox(width: 16),
-                  Expanded(child: therapistCardRow),
-                ],
-              ),
+            // Cada tarjeta mide lo que su contenido necesita. Con
+            // IntrinsicHeight la altura se calculaba por adelantado y en el
+            // navegador el botón se desbordaba unos píxeles.
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: adminCard),
+                const SizedBox(width: 16),
+                Expanded(child: therapistCard),
+              ],
             );
           },
         ),
@@ -672,16 +663,9 @@ class _RoleSelection extends StatelessWidget {
 }
 
 class _RoleCard extends StatefulWidget {
-  const _RoleCard({
-    required this.role,
-    required this.onTap,
-    this.expand = false,
-  });
+  const _RoleCard({required this.role, required this.onTap});
 
   final _LoginRole role;
-
-  /// Cuando es true (vista en fila) el botón se alinea al fondo de la tarjeta.
-  final bool expand;
   final VoidCallback onTap;
 
   @override
@@ -754,8 +738,8 @@ class _RoleCardState extends State<_RoleCard> {
                 ),
               ),
               Flexible(
-                fit: widget.expand ? FlexFit.tight : FlexFit.loose,
-                flex: widget.expand ? 1 : 0,
+                fit: FlexFit.loose,
+                flex: 0,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
                   child: Column(
@@ -860,10 +844,12 @@ class _RoleCardState extends State<_RoleCard> {
                         ],
                       ),
                       const SizedBox(height: 28),
-                      if (widget.expand) const Spacer(),
                       AnimatedContainer(
                         duration: duration,
-                        height: 34,
+                        // Altura mínima, no fija: en el navegador la letra
+                        // mide un poco más.
+                        constraints: const BoxConstraints(minHeight: 34),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: accent,
                           borderRadius: BorderRadius.circular(6),
@@ -976,7 +962,8 @@ class _SubmitButtonState extends State<_SubmitButton> {
       semanticLabel: widget.label,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        height: 36,
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: enabled
               ? (_hover ? AppColors.primaryDark : _LoginPalette.rose)

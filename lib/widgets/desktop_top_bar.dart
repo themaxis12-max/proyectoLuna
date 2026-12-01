@@ -59,100 +59,111 @@ class DesktopTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Flexible(
-            flex: 4,
-            child: Text(
-              'Luna Spa',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.playfairDisplay(
-                fontSize: z(18),
-                fontWeight: FontWeight.w600,
-                color: _text,
-              ),
-            ),
-          ),
-          if (problem != null) ...[
-            SizedBox(width: z(14)),
-            Flexible(
-              flex: 6,
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: z(8), vertical: z(4)),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFDAD6),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.cloud_off_rounded,
-                      size: z(14),
-                      color: const Color(0xFF93000A),
+          // Lado izquierdo: nombre, aviso de conexión y botón de actualizar.
+          // Ocupa todo el espacio libre, así la fecha queda pegada a la
+          // derecha.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Luna Spa',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: z(18),
+                      fontWeight: FontWeight.w600,
+                      color: _text,
                     ),
-                    SizedBox(width: z(4)),
-                    Flexible(
-                      child: Text(
-                        problem,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: z(11),
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.3,
-                          color: const Color(0xFF93000A),
-                        ),
+                  ),
+                ),
+                if (problem != null) ...[
+                  SizedBox(width: z(14)),
+                  Flexible(
+                    flex: 6,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: z(8),
+                        vertical: z(4),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          if (spa.isConnected) ...[
-            SizedBox(width: z(8)),
-            Tooltip(
-              message: spa.lastRefresh == null
-                  ? 'Actualizar datos'
-                  : 'Actualizar datos (última vez: '
-                        '${DateFormat('HH:mm').format(spa.lastRefresh!)})',
-              child: InkResponse(
-                radius: z(18),
-                onTap: spa.isLoading
-                    ? null
-                    : () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        await spa.refresh();
-                        messenger.showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              spa.loadError == null
-                                  ? 'Datos actualizados.'
-                                  : 'No se pudo actualizar: ${spa.loadError}',
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFDAD6),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.cloud_off_rounded,
+                            size: z(14),
+                            color: const Color(0xFF93000A),
+                          ),
+                          SizedBox(width: z(4)),
+                          Flexible(
+                            child: Text(
+                              problem,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: z(11),
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 0.3,
+                                color: const Color(0xFF93000A),
+                              ),
                             ),
                           ),
-                        );
-                      },
-                child: SizedBox(
-                  width: z(28),
-                  height: z(28),
-                  child: spa.isLoading
-                      ? Padding(
-                          padding: EdgeInsets.all(z(6)),
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Icon(
-                          Icons.sync_rounded,
-                          size: z(20),
-                          color: _textVariant,
-                        ),
-                ),
-              ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (spa.isConnected) ...[
+                  SizedBox(width: z(8)),
+                  Tooltip(
+                    message: spa.lastRefresh == null
+                        ? 'Actualizar datos'
+                        : 'Actualizar datos (última vez: '
+                              '${DateFormat('HH:mm').format(spa.lastRefresh!)})',
+                    child: InkResponse(
+                      radius: z(18),
+                      onTap: spa.isLoading
+                          ? null
+                          : () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              await spa.refresh();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    spa.loadError == null
+                                        ? 'Datos actualizados.'
+                                        : 'No se pudo actualizar: ${spa.loadError}',
+                                  ),
+                                ),
+                              );
+                            },
+                      child: SizedBox(
+                        width: z(28),
+                        height: z(28),
+                        child: spa.isLoading
+                            ? Padding(
+                                padding: EdgeInsets.all(z(6)),
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                Icons.sync_rounded,
+                                size: z(20),
+                                color: _textVariant,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-          const Spacer(),
+          ),
+          SizedBox(width: z(16)),
           // La app usa la hora del spa; si la computadora está en otra zona
           // se avisa para que la corrijan (las horas igual se ven bien).
           if (!SpaClock.deviceMatchesSpa) ...[
@@ -180,8 +191,8 @@ class DesktopTopBar extends StatelessWidget {
           ],
           Icon(Icons.calendar_today, size: z(18), color: _textVariant),
           SizedBox(width: z(6)),
-          Flexible(
-            flex: 6,
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: z(300)),
             child: Text(
               date,
               maxLines: 1,
